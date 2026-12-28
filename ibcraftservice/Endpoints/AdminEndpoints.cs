@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Ibcraft.Application.Abstracts.Auth;
 using Ibcraft.Application.Entity;
+using Ibcraft.DataAccess;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ public static class AdminEndpoints
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder builder)
     {
         var group = builder.MapGroup("/admin/");
+        var publicGroup = builder.MapGroup("/site/");
 
         group.MapPost("login", Login);
         group.MapPost("logout", Logout);
@@ -25,6 +27,14 @@ public static class AdminEndpoints
         group.MapPatch("users/{id:guid}/password", UpdateUserPassword).RequireAuthorization("AdminOnly");
         group.MapPatch("users/{id:guid}/ban", ToggleUserBan).RequireAuthorization("AdminOnly");
         group.MapDelete("users/{id:guid}", DeleteUser).RequireAuthorization("AdminOnly");
+        group.MapGet("notifications", GetNotifications).RequireAuthorization("AdminOnly");
+        group.MapGet("notifications/unread-count", GetUnreadNotificationCount).RequireAuthorization("AdminOnly");
+        group.MapPatch("notifications/{id:guid}/read", MarkNotificationRead).RequireAuthorization("AdminOnly");
+        group.MapPost("notifications/read-all", MarkAllNotificationsRead).RequireAuthorization("AdminOnly");
+        group.MapGet("stats", GetStats).RequireAuthorization("AdminOnly");
+        group.MapGet("settings/social", GetSocialSettings).RequireAuthorization("AdminOnly");
+        group.MapPut("settings/social", UpdateSocialSettings).RequireAuthorization("AdminOnly");
+        publicGroup.MapGet("settings", GetPublicSiteSettings);
 
         return builder;
     }
@@ -312,6 +322,180 @@ public static class AdminEndpoints
         return Results.Ok();
     }
 
+    private static async Task<IResult> GetNotifications(
+        [FromQuery] int? limit,
+        [FromServices] IbCraftDbContext db)
+    {
+        var take = Math.Clamp(limit ?? 80, 1, 200);
+        var notifications = await db.AdminNotifications
+            .AsNoTracking()
+            .OrderByDescending(notification => notification.CreatedAtUtc)
+            .Take(take)
+            .Select(notification => new
+            {
+                id = notification.Id,
+                title = notification.Title,
+                message = notification.Message,
+                type = notification.Type,
+                link = notification.Link,
+                createdAt = notification.CreatedAtUtc,
+                isRead = notification.IsRead
+            })
+            .ToListAsync();
+
+        return Results.Ok(notifications);
+    }
+
+    private static async Task<IResult> GetUnreadNotificationCount(
+        [FromServices] IbCraftDbContext db)
+    {
+        var count = await db.AdminNotifications.CountAsync(notification => !notification.IsRead);
+        return Results.Ok(new { count });
+    }
+
+    private static async Task<IResult> MarkNotificationRead(
+        Guid id,
+        [FromServices] IbCraftDbContext db)
+    {
+        var notification = await db.AdminNotifications.FirstOrDefaultAsync(item => item.Id == id);
+        if (notification is null)
+        {
+            return Results.NotFound();
+        }
+
+        notification.IsRead = true;
+        await db.SaveChangesAsync();
+        return Results.Ok();
+    }
+
+    private static async Task<IResult> MarkAllNotificationsRead(
+        [FromServices] IbCraftDbContext db)
+    {
+        await db.AdminNotifications
+            .Where(notification => !notification.IsRead)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.IsRead, true));
+
+        return Results.Ok();
+    }
+
+    private static async Task<IResult> GetStats(
+        [FromQuery] int? year,
+        [FromQuery] int? month,
+        [FromServices] IbCraftDbContext db)
+    {
+        var selectedYear = year ?? DateTime.UtcNow.Year;
+        var selectedMonth = month ?? DateTime.UtcNow.Month;
+
+        if (selectedMonth is < 1 or > 12 || selectedYear is < 2000 or > 2200)
+        {
+            return Results.BadRequest(new { message = "Укажите корректный год и месяц." });
+        }
+
+        var start = new DateTime(selectedYear, selectedMonth, 1);
+        var end = start.AddMonths(1);
+        var questions = await db.Questions
+            .AsNoTracking()
+            .Where(question => question.CreatedAtUtc >= start && question.CreatedAtUtc < end)
+            .ToListAsync();
+
+        var daysInMonth = DateTime.DaysInMonth(selectedYear, selectedMonth);
+        var days = Enumerable.Range(1, daysInMonth).Select(day =>
+        {
+            var date = new DateTime(selectedYear, selectedMonth, day);
+            var daily = questions.Where(question => question.CreatedAtUtc.Date == date.Date).ToList();
+            return new
+            {
+                day,
+                newRequests = daily.Count,
+                approved = daily.Count(question => question.Status == "Approved"),
+                rejected = daily.Count(question => question.Status == "Reject" || question.Status == "Rejected")
+            };
+        });
+
+        return Results.Ok(new
+        {
+            year = selectedYear,
+            month = selectedMonth,
+            days,
+            totals = new
+            {
+                newRequests = questions.Count,
+                approved = questions.Count(question => question.Status == "Approved"),
+                rejected = questions.Count(question => question.Status == "Reject" || question.Status == "Rejected"),
+                pending = questions.Count(question => question.Status == "Pending")
+            }
+        });
+    }
+
+    private static async Task<IResult> GetSocialSettings(
+        [FromServices] IbCraftDbContext db)
+    {
+        var settings = await GetOrCreateSiteSettings(db);
+        return Results.Ok(new
+        {
+            telegramUrl = settings.TelegramUrl,
+            discordUrl = settings.DiscordUrl,
+            updatedAt = settings.UpdatedAtUtc
+        });
+    }
+
+    private static async Task<IResult> GetPublicSiteSettings(
+        [FromServices] IbCraftDbContext db)
+    {
+        var settings = await GetOrCreateSiteSettings(db);
+        return Results.Ok(new
+        {
+            telegramUrl = settings.TelegramUrl,
+            discordUrl = settings.DiscordUrl
+        });
+    }
+
+    private static async Task<IResult> UpdateSocialSettings(
+        [FromBody] SocialSettingsRequest request,
+        [FromServices] IbCraftDbContext db)
+    {
+        var telegramUrl = request.TelegramUrl?.Trim() ?? string.Empty;
+        var discordUrl = request.DiscordUrl?.Trim() ?? string.Empty;
+
+        if (!IsSafeSocialLink(telegramUrl) || !IsSafeSocialLink(discordUrl))
+        {
+            return Results.BadRequest(new { message = "Ссылки должны начинаться с http://, https:// или /." });
+        }
+
+        var settings = await GetOrCreateSiteSettings(db);
+        settings.TelegramUrl = telegramUrl;
+        settings.DiscordUrl = discordUrl;
+        settings.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        return Results.Ok(new { telegramUrl, discordUrl, updatedAt = settings.UpdatedAtUtc });
+    }
+
+    private static async Task<SiteSettingsEntity> GetOrCreateSiteSettings(IbCraftDbContext db)
+    {
+        var settings = await db.SiteSettings.FirstOrDefaultAsync();
+        if (settings is not null)
+        {
+            return settings;
+        }
+
+        settings = new SiteSettingsEntity();
+        db.SiteSettings.Add(settings);
+        await db.SaveChangesAsync();
+        return settings;
+    }
+
+    private static bool IsSafeSocialLink(string value)
+    {
+        if (value.StartsWith('/'))
+        {
+            return true;
+        }
+
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+               (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+
     private static object ToAdminUserResponse(UserEntity user, IList<string> roles)
     {
         var isBanned = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow;
@@ -333,4 +517,5 @@ public static class AdminEndpoints
     private record AdminUpdateUserRequest(string Nickname, string Email, bool EmailConfirmed, string Role);
     private record AdminUpdatePasswordRequest(string Password, string ConfirmPassword);
     private record AdminBanUserRequest(bool IsBanned);
+    private record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl);
 }

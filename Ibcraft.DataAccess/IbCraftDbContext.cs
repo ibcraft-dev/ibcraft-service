@@ -16,6 +16,8 @@ namespace Ibcraft.DataAccess
 
         public DbSet<UserEntity> Users { get; set; }
         public DbSet<QuestionnairePlayerEntity> Questions { get; set; }
+        public DbSet<AdminNotificationEntity> AdminNotifications { get; set; }
+        public DbSet<SiteSettingsEntity> SiteSettings { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

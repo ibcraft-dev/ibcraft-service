@@ -18,8 +18,18 @@ export default function FormPass() {
     const  [playingRp, setPlayingRp] = useState<boolean>();
     const  [license, setLicense] = useState<boolean>();
     const  [discription, setDiscription] =  useState<string>();
+    const [errors, setErrors] = useState<Record<string, string>>({});
     const { setAlert } = useAlert();
     const readirect = useRouter();
+
+    const clearError = (field: string) => {
+        setErrors((current) => {
+            if (!current[field]) return current;
+            const next = { ...current };
+            delete next[field];
+            return next;
+        });
+    };
 
 
     const handleRangeBuildChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -35,37 +45,70 @@ export default function FormPass() {
     }, [])
 
     const handleSubmit = async () => {
-        if (rule === undefined || playingRp === undefined || license === undefined) {
-            setAlert("Не все поля были заполнины!", "red");
-            return;
-        };
+        const nextErrors: Record<string, string> = {};
 
-        if (age === undefined || playtime === undefined || discription == undefined) {
-            setAlert("Не все поля были заполнины!", "red");
-            return;
-        };
-
-        if (isNaN(age)) {
-            setAlert("Поле возраст принимает только числа", "red");
-            return
+        if (age === undefined || Number.isNaN(age)) {
+            nextErrors.age = "Укажите возраст цифрами.";
+        } else if (!Number.isInteger(age)) {
+            nextErrors.age = "Возраст должен быть целым числом.";
         }
 
+        if (!playtime?.trim()) {
+            nextErrors.playtime = "Укажите, сколько лет вы играете в Minecraft.";
+        }
+
+        if (rule === undefined) {
+            nextErrors.rule = "Выберите, ознакомлены ли вы с правилами.";
+        }
+
+        if (playingRp === undefined) {
+            nextErrors.playingRp = "Выберите один из вариантов ответа.";
+        }
+
+        if (license === undefined) {
+            nextErrors.license = "Укажите, есть ли у вас лицензия Minecraft.";
+        }
+
+        if (!discription?.trim()) {
+            nextErrors.discription = "Напишите, чем вы планируете заниматься на сервере.";
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setErrors(nextErrors);
+            setAlert("Проверьте выделенные поля и исправьте ошибки.", "red");
+            return;
+        }
+
+        setErrors({});
+
+        const validatedAge = age as number;
+        const validatedPlaytime = playtime as string;
+        const validatedRule = rule as boolean;
+        const validatedPlayingRp = playingRp as boolean;
+        const validatedLicense = license as boolean;
+        const validatedDescription = discription as string;
 
         const sendPost = await fetchSend({
-            age: age, 
-            playingTime: playtime,
-            acceptRule: rule, 
-            playingServer: playingRp, 
-            licenseMinecraft: license, 
+            age: validatedAge,
+            playingTime: validatedPlaytime,
+            acceptRule: validatedRule,
+            playingServer: validatedPlayingRp,
+            licenseMinecraft: validatedLicense,
             buildingLevel: rangeBuild,
             adequacyLevel: rangeAdequacy,
-            description: discription});
+            description: validatedDescription});
         
         if (sendPost.code !== 200) {
             return setAlert(sendPost.data, "red");
         }
 
-        setAlert("Ваша заявка на проходку отпралена в обработку.", "green");
+        const autoRejected = typeof sendPost.data === "object" && sendPost.data !== null && "autoRejected" in sendPost.data && sendPost.data.autoRejected === true;
+        setAlert(
+            autoRejected
+                ? "Заявка сохранена и автоматически отклонена по возрастному ограничению."
+                : "Ваша заявка на проходку отпралена в обработку.",
+            autoRejected ? "red" : "green"
+        );
         readirect.push("/profile");
     }
 
@@ -105,17 +148,24 @@ export default function FormPass() {
                         </div>
                     </div>
                 <div className={style.from_data_age}>
-                    <div className={style.inputs_age}>
+                    <div className={`${style.inputs_age} ${errors.age ? style.field_error : ""}`}>
                         <p className={style.placeholder_input}>Ваш возраст</p>
-                        <input type="text" className={style.input} name="age" onChange={(e) => {
-                                setAge(Number(e.target.value))
+                        <input type="text" inputMode="numeric" className={style.input} name="age" onChange={(e) => {
+                                const value = e.target.value.trim();
+                                setAge(value === "" ? undefined : Number(value));
+                                clearError("age");
                         }}  />
                         <p className={style.discripton}>Сколька вам полных лет</p>
+                        {errors.age && <p className={style.validation_error}>{errors.age}</p>}
                     </div>
-                    <div className={style.inputs_playing}>
+                    <div className={`${style.inputs_playing} ${errors.playtime ? style.field_error : ""}`}>
                         <p className={style.placeholder_input}>Как долго вы играете в Minecraft</p>
-                        <input type="text" className={style.input} name="playtime" onChange={(e) => setPlaytime(e.target.value)}/>
+                        <input type="text" className={style.input} name="playtime" onChange={(e) => {
+                            setPlaytime(e.target.value);
+                            clearError("playtime");
+                        }}/>
                         <p className={style.discripton}>Укажите, сколька лет вы играете Minecraft</p>
+                        {errors.playtime && <p className={style.validation_error}>{errors.playtime}</p>}
                     </div>
                 </div>
                 </section>
@@ -128,7 +178,7 @@ export default function FormPass() {
                         </div>
                     </div>
                 <div className={style.from_checkboxs}>
-                    <div className={style.context_check}>
+                    <div className={`${style.context_check} ${errors.rule ? style.field_error : ""}`}>
                         <p className={style.placeholder_input}>Вы ознакомлены с правилами сервера?</p>
                         <div className={style.checkbox_block}>
                             <div>
@@ -136,7 +186,8 @@ export default function FormPass() {
                                 id="rule_accept" 
                                 value="true" 
                                 name="rule"
-                                onChange={() => setRule(true)} 
+                                checked={rule === true}
+                                onChange={() => { setRule(true); clearError("rule"); }}
                                 />
                                 <label htmlFor="rule_accept">Да</label>
                             </div>
@@ -145,13 +196,15 @@ export default function FormPass() {
                                 id="rule_notaccept" 
                                 value="false" 
                                 name="rule"
-                                onChange={() => setRule(false)} />
+                                checked={rule === false}
+                                onChange={() => { setRule(false); clearError("rule"); }} />
                                 <label htmlFor="rule_notaccept">Нет</label>
                             </div>
                         </div>
                         <p className={style.discripton}>Правила сервера можно прочитать на сайте: <Link href="/rule" className={style.link_rule}>Тык</Link></p>
+                        {errors.rule && <p className={style.validation_error}>{errors.rule}</p>}
                     </div>
-                    <div className={style.context_check}>
+                    <div className={`${style.context_check} ${errors.playingRp ? style.field_error : ""}`}>
                         <p className={style.placeholder_input}>Вы когда ни будь играли до этого на РП серверах?</p>
                         <div className={style.checkbox_block}>
                             <div>
@@ -162,7 +215,7 @@ export default function FormPass() {
                                 value="true" 
                                 name="playing_rp"
                                 checked={playingRp === true}
-                                onChange={() => setPlayingRp(true)} />
+                                onChange={() => { setPlayingRp(true); clearError("playingRp"); }} />
                                 <label htmlFor="playing_accept">Да</label>
                             </div>
                             <div>
@@ -173,13 +226,14 @@ export default function FormPass() {
                                 value="false" 
                                 name="playing_rp"
                                 checked={playingRp === false}
-                                onChange={() => setPlayingRp(false)}/>
+                                onChange={() => { setPlayingRp(false); clearError("playingRp"); }}/>
                                 <label htmlFor="playing_notaccept">Нет</label>
                             </div>
                         </div>
                         <p className={style.discripton}>Напремер такие сервера как:<br/> "СП", "Starshine Project", "Сабшилд", "Bubostan" и т.д</p>
+                        {errors.playingRp && <p className={style.validation_error}>{errors.playingRp}</p>}
                     </div>
-                    <div className={style.context_check}>
+                    <div className={`${style.context_check} ${errors.license ? style.field_error : ""}`}>
                         <p className={style.placeholder_input}>У вас есть лицензия Minecraft?</p>
                         <div className={style.checkbox_block}>
                             <div>
@@ -189,7 +243,8 @@ export default function FormPass() {
                                 id="accept" 
                                 value="true" 
                                 name="license"
-                                onChange={() => {setLicense(true)}}/>
+                                checked={license === true}
+                                onChange={() => {setLicense(true); clearError("license");}}/>
                                 <label htmlFor="accept">Да</label>
                             </div>
                             <div>
@@ -199,10 +254,12 @@ export default function FormPass() {
                                 id="notaccept" 
                                 value="false" 
                                 name="license"
-                                onChange={() => {setLicense(false)}} />
+                                checked={license === false}
+                                onChange={() => {setLicense(false); clearError("license");}} />
                                 <label htmlFor="notaccept">Нет</label>
                             </div>
                         </div>
+                        {errors.license && <p className={style.validation_error}>{errors.license}</p>}
                     </div>
                 </div>
                 </section>
@@ -241,10 +298,14 @@ export default function FormPass() {
                             <p>Расскажите, каким вы видите своё время на сервере.</p>
                         </div>
                     </div>
-                <div className={style.about_me}>
+                <div className={`${style.about_me} ${errors.discription ? style.field_error : ""}`}>
                     <p className={style.placeholder_input}>Чем вы планируете заниматься на нашем сервере?</p>
-                    <textarea className={style.textarea}  name="discription" onChange={(e) => {setDiscription(e.target.value)}} />
+                    <textarea className={style.textarea}  name="discription" onChange={(e) => {
+                        setDiscription(e.target.value);
+                        clearError("discription");
+                    }} />
                     <p className={style.discripton}>Напишите, чем вы будете заниматься играя на нашем сервере, какие у вас цели, планы или идеи</p>
+                    {errors.discription && <p className={style.validation_error}>{errors.discription}</p>}
                 </div>
                 </section>
                 <div className={style.buttons}>

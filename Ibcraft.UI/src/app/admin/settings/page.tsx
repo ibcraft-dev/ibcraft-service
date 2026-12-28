@@ -1,12 +1,10 @@
 import AdminContainer from "@/shared/components/adminDashboardComponents/adminContainer";
+import AdminSettingsPanel from "@/shared/components/adminDashboardComponents/AdminSettingsPanel";
 
 export default function AdminSettings() {
     return (
-        <>
-            <AdminContainer>
-                <h1>Настройки</h1>
-                <p>Здесь будут настройки для администраторов.</p>
-            </AdminContainer>
-        </>
-    )
+        <AdminContainer>
+            <AdminSettingsPanel />
+        </AdminContainer>
+    );
 }

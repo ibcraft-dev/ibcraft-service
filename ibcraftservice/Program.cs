@@ -173,7 +173,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.AddMappedEndpoints();
 
-if (args.Contains("--migrate"))
+if (args.Contains("--migrate") || app.Environment.IsDevelopment())
     app.ApplyMigrations();
 
 if (await app.TryCreateAdminFromArgsAsync(args))

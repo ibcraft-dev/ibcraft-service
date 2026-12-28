@@ -18,7 +18,6 @@ namespace Ibcraft.Application.Entity
                 string description
             )
         {
-            if (age < 13) throw new AgeUserFailedException("The user turned out to be very young");
             if (string.IsNullOrEmpty(description)) throw new ArgumentException("Description cannot be null");
             var questionnaire = new QuestionnairePlayerEntity
             {
@@ -31,7 +30,9 @@ namespace Ibcraft.Application.Entity
                 LicenseMinecraft = licenseMinecraft,
                 BuildingLevel = buildingLevel,
                 AdequacyLevel = adequacyLevel,
-                Description = description
+                Description = description,
+                CreatedAtUtc = DateTime.UtcNow,
+                Status = age < 13 ? "Reject" : "Pending"
             };
             return questionnaire;
         }
@@ -50,5 +51,6 @@ namespace Ibcraft.Application.Entity
         public int AdequacyLevel { get; set; }
         public string Description { get; set; } = string.Empty;
         public string Status { get; set; } = "Pending";
+        public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     }
 }

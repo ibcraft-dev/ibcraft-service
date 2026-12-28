@@ -1,64 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Search, Trash2, UserPlus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AlertTriangle, Bell, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Search, UserPlus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import style from "./Notifcations.module.css";
+import {
+    AdminNotification,
+    fetchAdminNotifications,
+    markAdminNotificationRead,
+    markAllAdminNotificationsRead,
+} from "@hooks/hookAdmin";
 
-type NotificationType = "request" | "user" | "system";
-
-type NotificationItem = {
-    id: number;
-    title: string;
-    text: string;
-    time: string;
-    path: string;
-    type: NotificationType;
-    unread: boolean;
-};
-
-const demoNotifications: NotificationItem[] = [
-    {
-        id: 1,
-        title: "Новые заявки на проходку",
-        text: "Появились 2 новые заявки, их можно проверить в разделе заявок.",
-        time: "5 минут назад",
-        path: "/admin/request#new",
-        type: "request",
-        unread: true,
-    },
-    {
-        id: 2,
-        title: "Новый пользователь",
-        text: "Пользователь Dragofox зарегистрировался на сайте.",
-        time: "20 минут назад",
-        path: "/admin/user",
-        type: "user",
-        unread: true,
-    },
-    {
-        id: 3,
-        title: "Система",
-        text: "Демо-уведомление для проверки внешнего вида списка.",
-        time: "Сегодня",
-        path: "/admin/home",
-        type: "system",
-        unread: false,
-    },
-];
-
-const getIcon = (type: NotificationType) => {
+const getIcon = (type: AdminNotification["type"]) => {
     if (type === "request") return <CheckCircle2 size={20} />;
     if (type === "user") return <UserPlus size={20} />;
+    if (type === "warning") return <AlertTriangle size={20} />;
 
     return <Bell size={20} />;
 };
 
 export default function Notifications() {
-    const [notifications, setNotifications] = useState(demoNotifications);
+    const [notifications, setNotifications] = useState<AdminNotification[]>([]);
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const loadNotifications = async () => {
+            const response = await fetchAdminNotifications();
+            if (response.status === 200 && response.data) {
+                setNotifications(response.data);
+            }
+            setIsLoading(false);
+        };
+
+        loadNotifications();
+    }, []);
 
     const filteredNotifications = useMemo(() => {
         const normalizedSearch = search.trim().toLowerCase();
@@ -68,7 +46,7 @@ export default function Notifications() {
         }
 
         return notifications.filter((notification) =>
-            `${notification.title} ${notification.text}`.toLowerCase().includes(normalizedSearch)
+            `${notification.title} ${notification.message}`.toLowerCase().includes(normalizedSearch)
         );
     }, [notifications, search]);
 
@@ -78,9 +56,20 @@ export default function Notifications() {
     const firstVisible = filteredNotifications.length ? (page - 1) * pageSize + 1 : 0;
     const lastVisible = Math.min(page * pageSize, filteredNotifications.length);
 
-    const handleClear = () => {
-        setNotifications([]);
-        setPage(1);
+    const handleClear = async () => {
+        await markAllAdminNotificationsRead();
+        setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+        window.dispatchEvent(new Event("admin-notifications-updated"));
+    };
+
+    const handleNotificationClick = async (notification: AdminNotification) => {
+        if (!notification.isRead) {
+            await markAdminNotificationRead(notification.id);
+            setNotifications((current) => current.map((item) =>
+                item.id === notification.id ? { ...item, isRead: true } : item
+            ));
+            window.dispatchEvent(new Event("admin-notifications-updated"));
+        }
     };
 
     const handleSearch = (value: string) => {
@@ -94,7 +83,7 @@ export default function Notifications() {
                 <div>
                     <span className={style.kicker}>Админ-панель</span>
                     <h1>Оповещения</h1>
-                    <p>Быстрый список событий по заявкам, пользователям и системным действиям.</p>
+                <p>События по заявкам, пользователям и системным действиям.</p>
                 </div>
 
                 <div className={style.notificationsStats}>
@@ -120,35 +109,36 @@ export default function Notifications() {
                     />
                 </label>
 
-                <button className={style.clearButton} type="button" onClick={handleClear} disabled={!notifications.length}>
-                    <Trash2 size={18} />
-                    Очистить
+                <button className={style.clearButton} type="button" onClick={handleClear} disabled={!unreadCount}>
+                    Отметить всё прочитанным
                 </button>
             </div>
 
             <div className={style.notificationsList}>
                 {visibleNotifications.map((notification) => (
-                    <Link href={notification.path} className={style.notificationRow} key={notification.id}>
-                        <span className={`${style.iconBadge} ${notification.unread ? style.unreadIcon : ""}`}>
+                    <Link href={notification.link || "/admin/notifications"} className={style.notificationRow} key={notification.id} onClick={() => handleNotificationClick(notification)}>
+                        <span className={`${style.iconBadge} ${!notification.isRead ? style.unreadIcon : ""}`}>
                             {getIcon(notification.type)}
                         </span>
                         <span className={style.notificationText}>
                             <span>
                                 {notification.title}
-                                {notification.unread && <em>Новое</em>}
+                                {!notification.isRead && <em>Новое</em>}
                             </span>
-                            <small>{notification.text}</small>
+                            <small>{notification.message}</small>
                         </span>
-                        <span className={style.notificationMeta}>{notification.time}</span>
+                        <span className={style.notificationMeta}>{new Date(notification.createdAt).toLocaleString("ru-RU")}</span>
                     </Link>
                 ))}
 
-                {!filteredNotifications.length && (
+                {!filteredNotifications.length && !isLoading && (
                     <div className={style.emptyState}>
                         <Inbox size={34} />
                         <p>Оповещений пока нет.</p>
                     </div>
                 )}
+
+                {isLoading && <div className={style.emptyState}><p>Загрузка оповещений...</p></div>}
 
                 {!!filteredNotifications.length && (
                     <footer className={style.notificationsFooter}>

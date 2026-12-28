@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import style from "./adminStatus.module.css";
+import { fetchAdminStats } from "@hooks/hookAdmin";
 
 type MonthStats = {
     day: number;
@@ -25,54 +26,35 @@ const MONTHS = [
     "Декабрь",
 ];
 
-const YEARS = [2024, 2025, 2026];
-
-const buildDemoStats = (year: number, month: number): MonthStats[] => {
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const startDay = Math.max(1, daysInMonth - 29);
-
-    return Array.from({ length: daysInMonth - startDay + 1 }, (_, index) => {
-        const day = startDay + index;
-        const wave = (day + month * 3 + year) % 9;
-        const newRequests = 5 + ((day * 2 + month) % 11);
-        const approved = 3 + ((wave + day) % 8);
-        const rejected = 1 + ((day + month * 2) % 5);
-
-        return {
-            day,
-            newRequests,
-            approved,
-            rejected,
-        };
-    });
-};
+const CURRENT_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 5 }, (_, index) => CURRENT_YEAR - 2 + index);
 
 export default function AdminMain() {
-    const [selectedYear, setSelectedYear] = useState(2026);
-    const [selectedMonth, setSelectedMonth] = useState(6);
+    const now = new Date();
+    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+    const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
+    const [stats, setStats] = useState<MonthStats[]>([]);
+    const [totals, setTotals] = useState({ newRequests: 0, approved: 0, rejected: 0, pending: 0, all: 0 });
 
-    const stats = useMemo(
-        () => buildDemoStats(selectedYear, selectedMonth),
-        [selectedYear, selectedMonth]
-    );
+    useEffect(() => {
+        const loadStats = async () => {
+            const response = await fetchAdminStats(selectedYear, selectedMonth + 1);
+            if (response.status === 200 && response.data) {
+                setStats(response.data.days);
+                setTotals({
+                    ...response.data.totals,
+                    all: response.data.totals.newRequests,
+                });
+            }
+        };
 
-    const totals = useMemo(
-        () =>
-            stats.reduce(
-                (result, item) => ({
-                    newRequests: result.newRequests + item.newRequests,
-                    approved: result.approved + item.approved,
-                    rejected: result.rejected + item.rejected,
-                    all: result.all + item.newRequests + item.approved + item.rejected,
-                }),
-                { newRequests: 0, approved: 0, rejected: 0, all: 0 }
-            ),
-        [stats]
-    );
+        loadStats();
+    }, [selectedYear, selectedMonth]);
 
-    const maxTotal = Math.max(
-        ...stats.map((item) => item.newRequests + item.approved + item.rejected)
-    );
+    const maxTotal = Math.max(1, ...stats.map((item) => item.newRequests + item.approved + item.rejected));
+    const approvalRate = totals.all ? Math.round((totals.approved / totals.all) * 100) : 0;
+    const rejectionRate = totals.all ? Math.round((totals.rejected / totals.all) * 100) : 0;
+    const averagePerDay = stats.length ? Math.round(totals.all / stats.length) : 0;
 
     return (
         <section className={style.dashboard}>
@@ -81,7 +63,7 @@ export default function AdminMain() {
                     <span className={style.kicker}>Админ-панель</span>
                     <h1 className={style.title}>Статистика заявок</h1>
                     <p className={style.description}>
-                        Примерные данные за последние 30 дней выбранного месяца.
+                        Реальные данные заявок за выбранный месяц.
                     </p>
                 </div>
 
@@ -199,22 +181,22 @@ export default function AdminMain() {
                     <div className={style.panelHeader}>
                         <div>
                             <h2>Сводка</h2>
-                            <p>Демо-данные</p>
+                            <p>Данные из базы заявок</p>
                         </div>
                     </div>
 
                     <div className={style.summaryList}>
                         <div className={style.summaryItem}>
                             <span>Среднее заявок в день</span>
-                            <strong>{Math.round(totals.all / stats.length)}</strong>
+                            <strong>{averagePerDay}</strong>
                         </div>
                         <div className={style.summaryItem}>
                             <span>Доля одобрений</span>
-                            <strong>{Math.round((totals.approved / totals.all) * 100)}%</strong>
+                            <strong>{approvalRate}%</strong>
                         </div>
                         <div className={style.summaryItem}>
                             <span>Доля отказов</span>
-                            <strong>{Math.round((totals.rejected / totals.all) * 100)}%</strong>
+                            <strong>{rejectionRate}%</strong>
                         </div>
                     </div>
                 </aside>

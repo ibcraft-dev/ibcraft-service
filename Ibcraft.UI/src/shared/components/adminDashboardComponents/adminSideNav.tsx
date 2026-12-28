@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import style from "./adminSideNav.module.css";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { fetchAdminLogout } from "@hooks/hookAdmin";
+import { fetchAdminLogout, fetchAdminUnreadNotificationCount } from "@hooks/hookAdmin";
 
 
 export default function AdminSideNav() {
    const [closeBar, setCloseBar] = useState(false);
+   const [unreadNotifications, setUnreadNotifications] = useState(0);
    const pathname = usePathname();
    const router = useRouter();
 
@@ -22,6 +23,25 @@ export default function AdminSideNav() {
    useEffect(() => {
     localStorage.setItem('sidebarClosed', closeBar.toString());
    }, [closeBar])
+
+   useEffect(() => {
+        let isMounted = true;
+        const loadUnreadCount = async () => {
+            const response = await fetchAdminUnreadNotificationCount();
+            if (isMounted && response.status === 200 && response.data) {
+                setUnreadNotifications(response.data.count);
+            }
+        };
+
+        loadUnreadCount();
+        const interval = window.setInterval(loadUnreadCount, 30000);
+        window.addEventListener("admin-notifications-updated", loadUnreadCount);
+        return () => {
+            isMounted = false;
+            window.clearInterval(interval);
+            window.removeEventListener("admin-notifications-updated", loadUnreadCount);
+        };
+   }, [])
 
    var handleClick = () => {
          const sidebar = document.getElementById("sidebar");
@@ -76,6 +96,7 @@ export default function AdminSideNav() {
                             <Link href="/admin/notifications">
                                 <i className={`bx bx-bell ${style.icon}`} ></i>
                                 <span className={`${style.text} ${style.nav_text}`}>Оповещение</span>
+                                {unreadNotifications > 0 && <span className={style.notificationDot} aria-label={`Непрочитанных оповещений: ${unreadNotifications}`} />}
                             </Link>
                         </li>
                     </ul>
@@ -117,7 +138,7 @@ export default function AdminSideNav() {
                         <li className={`${style.nav_link} ${pathname === "/admin/settings" ? style.active : ""}`}>
                             <Link href="/admin/settings">
                                 <i className={`bx bx-cog ${style.icon}`} ></i>
-                                <span className={`${style.text} ${style.nav_text}`}>Настрйки</span>
+                                <span className={`${style.text} ${style.nav_text}`}>Настройки</span>
                             </Link>
                         </li>
                     </ul>

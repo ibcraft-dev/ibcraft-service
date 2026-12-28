@@ -49,7 +49,7 @@ const fetchStatus = async (id: string) => {
 const fetchSend = async (payload: QuesionnaireType) => {
     try {
         const post = await api.post("/api/questionnaire/create", payload);
-        return { data: "Данные успешно отправлены", code: post.status };
+        return { data: post.data ?? "Данные успешно отправлены", code: post.status };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {
             return { data: error.response.data, code: error.response.status };

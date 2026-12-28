@@ -103,6 +103,7 @@
 
 .sidebar li a,
 .logoutButton {
+    position: relative;
     height: 100%;
     width: 100%;
     display: flex;
@@ -123,6 +124,23 @@
 .sidebar li a:hover,
 .logoutButton:hover {
     background: var(--buttonhovercolor);
+}
+
+.notificationDot {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--main-color);
+    border-radius: 50%;
+    background: #ff4d73;
+    box-shadow: 0 0 12px rgba(255, 77, 115, .9);
+}
+
+.sidebar.closed .notificationDot {
+    top: 8px;
+    right: 7px;
 }
 
 .active {

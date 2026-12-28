@@ -1,6 +1,7 @@
 ﻿
 using Ibcraft.Application.Abstracts;
 using Ibcraft.Application.Entity;
+using Ibcraft.DataAccess;
 using ibcraftservice.Core.Quesionnaire;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,8 @@ namespace ibcraft.API.Endpoints
             [FromBody] QuesionnaireRequest request,
             IQuestionnaireService service,
             HttpContext context,
-            UserManager<UserEntity> userManager)
+            UserManager<UserEntity> userManager,
+            IbCraftDbContext db)
         {
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
             var user = string.IsNullOrWhiteSpace(userId) ? null : await userManager.FindByIdAsync(userId);
@@ -46,7 +48,23 @@ namespace ibcraft.API.Endpoints
             }
 
             await service.AddQuestionnaire(request);
-            return Results.Ok();
+
+            var applicantName = user.Nikname ?? user.UserName ?? user.Email ?? "Неизвестный игрок";
+            var isAutomaticallyRejected = request.Age < 13;
+            db.AdminNotifications.Add(new AdminNotificationEntity
+            {
+                Title = isAutomaticallyRejected ? "Автоматический отказ заявки" : "Новая заявка на проходку",
+                Message = isAutomaticallyRejected
+                    ? $"Заявка игрока {applicantName} автоматически отклонена: указан возраст {request.Age} лет. Пользователь младше разрешённого возраста."
+                    : $"Игрок {applicantName} отправил новую заявку на проходку.",
+                Type = isAutomaticallyRejected ? "warning" : "request",
+                Link = isAutomaticallyRejected ? "/admin/request#rejected" : "/admin/request#new",
+                CreatedAtUtc = DateTime.UtcNow,
+                IsRead = false
+            });
+            await db.SaveChangesAsync();
+
+            return Results.Ok(new { autoRejected = isAutomaticallyRejected });
         }
 
         private static async Task<IResult> GetView(

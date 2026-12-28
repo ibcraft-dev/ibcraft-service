@@ -224,6 +224,30 @@
     line-height: 1.55;
 }
 
+.validation_error {
+    margin: 0;
+    color: #ff91aa;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+}
+
+.field_error {
+    border-color: rgba(255, 91, 124, .78) !important;
+    background: rgba(82, 15, 42, .42);
+    box-shadow: 0 0 0 3px rgba(255, 72, 112, .09), 0 12px 30px rgba(100, 8, 42, .14);
+}
+
+.field_error .input,
+.field_error .textarea {
+    border-color: rgba(255, 91, 124, .78);
+    background: rgba(82, 15, 42, .55);
+}
+
+.field_error .checkbox_block > div {
+    border-color: rgba(255, 91, 124, .48);
+}
+
 .checkbox_block {
     display: flex;
     gap: 10px;

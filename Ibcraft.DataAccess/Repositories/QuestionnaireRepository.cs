@@ -46,6 +46,13 @@ namespace Ibcraft.DataAccess.Repositories
                 throw new ArgumentException("Not found.");
             }
 
+            if (entity.Age < 13)
+            {
+                entity.Status = "Reject";
+                await _dbContext.SaveChangesAsync();
+                return "Заявка автоматически отклонена: пользователь младше 13 лет.";
+            }
+
             entity.Status = "Approved";
             await _dbContext.SaveChangesAsync();
             return $"Update status user {entity.Status}, for {entity.UserId}";
