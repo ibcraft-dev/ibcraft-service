@@ -42,7 +42,7 @@ namespace ibcraft.API.Extensions
                 ? SameSiteMode.Lax
                 : SameSiteMode.None;
 
-            services.AddAuthentication(opt =>
+            var authentication = services.AddAuthentication(opt =>
                 {
                 opt.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
                 opt.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -52,84 +52,78 @@ namespace ibcraft.API.Extensions
             {
                 options.Cookie.SameSite = oauthSameSite;
                 options.Cookie.SecurePolicy = secureCookiePolicy;
-            })
-            .AddGoogle(options =>
+            });
+
+            // A disabled external provider must not break authentication for other routes.
             {
                 var clientId = configuration["Authentication:Google:ClientId"];
-
-                if (clientId == null)
-                {
-                    throw new ArgumentNullException(nameof(clientId));
-                }
-
                 var clientSecret = configuration["Authentication:Google:ClientSecret"];
 
-                if (clientSecret == null)
+                if (!string.IsNullOrWhiteSpace(clientId) && !string.IsNullOrWhiteSpace(clientSecret))
                 {
-                    throw new ArgumentNullException(nameof(clientSecret));
+                    authentication.AddGoogle(options =>
+                    {
+                        options.ClientId = clientId;
+                        options.ClientSecret = clientSecret;
+                        options.SignInScheme = "External";
+
+                        options.CorrelationCookie.SameSite = oauthSameSite;
+                        options.CorrelationCookie.SecurePolicy = secureCookiePolicy;
+
+                    });
                 }
-                options.ClientId = clientId;
-                options.ClientSecret = clientSecret;
-                options.SignInScheme = "External";
+            }
 
-                options.CorrelationCookie.SameSite = oauthSameSite;
-                options.CorrelationCookie.SecurePolicy = secureCookiePolicy;
-
-            })
-            .AddOAuth("Discord", options =>
+            // A disabled external provider must not break authentication for other routes.
             {
                 var clientId = configuration["Authentication:Discord:ClientId"];
-
-                if (clientId == null)
-                {
-                    throw new ArgumentNullException(nameof(clientId));
-                }
-
                 var clientSecret = configuration["Authentication:Discord:ClientSecret"];
 
-                if (clientSecret == null)
+                if (!string.IsNullOrWhiteSpace(clientId) && !string.IsNullOrWhiteSpace(clientSecret))
                 {
-                    throw new ArgumentNullException(nameof(clientSecret));
-                }
-
-                options.ClientId = clientId;
-                options.ClientSecret = clientSecret;
-                options.SignInScheme = "External";
-                options.CallbackPath = "/signin-discord";
-                options.AuthorizationEndpoint = "https://discord.com/api/oauth2/authorize";
-                options.TokenEndpoint = "https://discord.com/api/oauth2/token";
-                options.UserInformationEndpoint = "https://discord.com/api/users/@me";
-                options.Scope.Add("identify");
-                options.Scope.Add("email");
-
-                options.ClaimActions.MapJsonKey(ClaimTypes.NameIdentifier, "id");
-                options.ClaimActions.MapJsonKey(ClaimTypes.Name, "username");
-                options.ClaimActions.MapJsonKey(ClaimTypes.Email, "email");
-                options.ClaimActions.MapJsonKey("urn:discord:avatar", "avatar");
-
-                options.CorrelationCookie.SameSite = oauthSameSite;
-                options.CorrelationCookie.SecurePolicy = secureCookiePolicy;
-
-                options.Events = new OAuthEvents
-                {
-                    OnCreatingTicket = async context =>
+                    authentication.AddOAuth("Discord", options =>
                     {
-                        using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
-                        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", context.AccessToken);
+                        options.ClientId = clientId;
+                        options.ClientSecret = clientSecret;
+                        options.SignInScheme = "External";
+                        options.CallbackPath = "/signin-discord";
+                        options.AuthorizationEndpoint = "https://discord.com/api/oauth2/authorize";
+                        options.TokenEndpoint = "https://discord.com/api/oauth2/token";
+                        options.UserInformationEndpoint = "https://discord.com/api/users/@me";
+                        options.Scope.Add("identify");
+                        options.Scope.Add("email");
 
-                        using var response = await context.Backchannel.SendAsync(
-                            request,
-                            HttpCompletionOption.ResponseHeadersRead,
-                            context.HttpContext.RequestAborted);
+                        options.ClaimActions.MapJsonKey(ClaimTypes.NameIdentifier, "id");
+                        options.ClaimActions.MapJsonKey(ClaimTypes.Name, "username");
+                        options.ClaimActions.MapJsonKey(ClaimTypes.Email, "email");
+                        options.ClaimActions.MapJsonKey("urn:discord:avatar", "avatar");
 
-                        response.EnsureSuccessStatusCode();
+                        options.CorrelationCookie.SameSite = oauthSameSite;
+                        options.CorrelationCookie.SecurePolicy = secureCookiePolicy;
 
-                        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(context.HttpContext.RequestAborted));
-                        context.RunClaimActions(payload.RootElement);
-                    }
-                };
-            })
-            .AddJwtBearer(options =>
+                        options.Events = new OAuthEvents
+                        {
+                            OnCreatingTicket = async context =>
+                            {
+                                using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
+                                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", context.AccessToken);
+
+                                using var response = await context.Backchannel.SendAsync(
+                                    request,
+                                    HttpCompletionOption.ResponseHeadersRead,
+                                    context.HttpContext.RequestAborted);
+
+                                response.EnsureSuccessStatusCode();
+
+                                using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(context.HttpContext.RequestAborted));
+                                context.RunClaimActions(payload.RootElement);
+                            }
+                        };
+                    });
+                }
+            }
+
+            authentication.AddJwtBearer(options =>
             {
                 var jwtOptions = configuration.GetSection(AuthOption.JwtOptionsKey)
                     .Get<AuthOption>() ?? throw new ArgumentException(nameof(AuthOption));

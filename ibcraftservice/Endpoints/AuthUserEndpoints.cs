@@ -36,8 +36,15 @@ public static class AuthUserEndpoints
         return builder;
     }
 
-    private static IResult authAccountGoogle([FromQuery] string returnUrl)
+    private static async Task<IResult> authAccountGoogle(
+        [FromQuery] string returnUrl,
+        [FromServices] IAuthenticationSchemeProvider schemes)
     {
+        if (await schemes.GetSchemeAsync("Google") is null)
+        {
+            return Results.Redirect("/login?error=google_not_configured");
+        }
+
         
         var props = new AuthenticationProperties
         {
@@ -65,8 +72,15 @@ public static class AuthUserEndpoints
         return Results.Redirect(returnUrl);
     }
 
-    private static IResult authAccountDiscord([FromQuery] string returnUrl)
+    private static async Task<IResult> authAccountDiscord(
+        [FromQuery] string returnUrl,
+        [FromServices] IAuthenticationSchemeProvider schemes)
     {
+        if (await schemes.GetSchemeAsync("Discord") is null)
+        {
+            return Results.Redirect("/login?error=discord_not_configured");
+        }
+
         var props = new AuthenticationProperties
         {
             RedirectUri = $"/api/auth/discord/callback?returnUrl={Uri.EscapeDataString(returnUrl)}"
