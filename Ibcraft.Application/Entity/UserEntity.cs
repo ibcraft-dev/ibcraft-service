@@ -18,8 +18,7 @@ namespace Ibcraft.Application.Entity
             {
                 Nikname = nikname,
                 Email = email,
-                UserName = email,
-                Created_at = DateTime.Now
+                UserName = email
             };
             return user;
         }
@@ -32,7 +31,7 @@ namespace Ibcraft.Application.Entity
         public string UserAvatar { get; set; } = string.Empty;
         public string RefreshToken { get; set; } = string.Empty;
         public DateTime? TokenExpiration { get; set; }
-        public DateTime Created_at { get; set; }
+        public DateTime Created_at { get; set; } = DateTime.UtcNow;
         public List<QuestionnairePlayerEntity> Questions { get; set; } = [];
     }
 }

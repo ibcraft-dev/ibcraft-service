@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, ChartNoAxesColumn, Check, Clock3, Inbox, RefreshCw, X } from "lucide-react";
+import { fetchAdminStats, type AdminStats } from "@hooks/hookAdmin";
+import { aggregateStats, monthAt, statsRange, type Period } from "@lib/requestStats";
+import RequestChart from "./RequestChart";
 import style from "./adminStatus.module.css";
-import { fetchAdminStats } from "@hooks/hookAdmin";
 
-type MonthStats = {
-    day: number;
-    newRequests: number;
-    approved: number;
-    rejected: number;
-};
-
-const MONTHS = [
+const months = [
     "Январь",
     "Февраль",
     "Март",
@@ -25,180 +21,175 @@ const MONTHS = [
     "Ноябрь",
     "Декабрь",
 ];
-
-const CURRENT_YEAR = new Date().getFullYear();
-const YEARS = Array.from({ length: 5 }, (_, index) => CURRENT_YEAR - 2 + index);
+const metrics = [
+    { key: "newRequests", label: "Всего заявок", Icon: Inbox },
+    { key: "pending", label: "В ожидании", Icon: Clock3 },
+    { key: "approved", label: "Одобрено", Icon: Check },
+    { key: "rejected", label: "Отклонено", Icon: X },
+] as const;
+const dateFormat = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+});
+const percentFormat = new Intl.NumberFormat("ru-RU", { style: "percent", maximumFractionDigits: 1 });
+const percent = (n: number | null) => (n === null ? "—" : percentFormat.format(n));
 
 export default function AdminMain() {
-    const now = new Date();
-    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
-    const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
-    const [stats, setStats] = useState<MonthStats[]>([]);
-    const [totals, setTotals] = useState({ newRequests: 0, approved: 0, rejected: 0, pending: 0, all: 0 });
+    const [period, setPeriod] = useState<Period>("month");
+    const [today, setToday] = useState(Date.now);
+    const [selection, setSelection] = useState(() => monthAt(today));
+    const [retry, setRetry] = useState(0);
+    const range = useMemo(() => statsRange(period, selection, today), [period, selection, today]);
+    const [result, setResult] = useState<{ range: typeof range; data: ReturnType<typeof aggregateStats> }>();
+    const currentYear = monthAt(today).year;
+    const label =
+        period === "week"
+            ? dateFormat.formatRange(range.dates[0], range.dates[6])
+            : months[selection.month - 1] + " " + selection.year;
+    const data = result?.range === range ? result.data : undefined;
 
     useEffect(() => {
-        const loadStats = async () => {
-            const response = await fetchAdminStats(selectedYear, selectedMonth + 1);
-            if (response.status === 200 && response.data) {
-                setStats(response.data.days);
-                setTotals({
-                    ...response.data.totals,
-                    all: response.data.totals.newRequests,
-                });
-            }
+        const refreshDate = () => {
+            const now = Date.now();
+            if (Math.floor(now / 86400000) !== Math.floor(today / 86400000)) setToday(now);
         };
+        const timer = window.setInterval(refreshDate, 60000);
+        window.addEventListener("focus", refreshDate);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshDate);
+        };
+    }, [today]);
 
-        loadStats();
-    }, [selectedYear, selectedMonth]);
-
-    const maxTotal = Math.max(1, ...stats.map((item) => item.newRequests + item.approved + item.rejected));
-    const approvalRate = totals.all ? Math.round((totals.approved / totals.all) * 100) : 0;
-    const rejectionRate = totals.all ? Math.round((totals.rejected / totals.all) * 100) : 0;
-    const averagePerDay = stats.length ? Math.round(totals.all / stats.length) : 0;
+    useEffect(() => {
+        let active = true;
+        setResult(undefined);
+        const load = async () => {
+            const requests = range.months.map(({ year, month }) => fetchAdminStats(year, month));
+            const responses = await Promise.all(requests);
+            if (!active) return;
+            const valid = responses
+                .map((r) => r.data)
+                .filter((r): r is AdminStats => !!r && Array.isArray(r.days));
+            setResult({ range, data: aggregateStats(range.dates, valid) });
+        };
+        void load();
+        return () => {
+            active = false;
+        };
+    }, [range, retry]);
 
     return (
         <section className={style.dashboard}>
-            <div className={style.headerPanel}>
+            <header className={style.title}>
                 <div>
-                    <span className={style.kicker}>Админ-панель</span>
-                    <h1 className={style.title}>Статистика заявок</h1>
-                    <p className={style.description}>
-                        Реальные данные заявок за выбранный месяц.
-                    </p>
+                    <span className={style.kicker}>Обзор сервера</span>
+                    <h1>Статистика заявок</h1>
                 </div>
-
-                <div className={style.periodControls} aria-label="Период статистики">
-                    <label>
-                        <span>Год</span>
-                        <select
-                            value={selectedYear}
-                            onChange={(event) => setSelectedYear(Number(event.target.value))}
-                        >
-                            {YEARS.map((year) => (
-                                <option key={year} value={year}>
-                                    {year}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <label>
-                        <span>Месяц</span>
-                        <select
-                            value={selectedMonth}
-                            onChange={(event) => setSelectedMonth(Number(event.target.value))}
-                        >
-                            {MONTHS.map((month, index) => (
-                                <option key={month} value={index}>
-                                    {month}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
+                <span className={style.date}>
+                    <CalendarDays size={17} />
+                    {label} · UTC
+                </span>
+            </header>
+            <div className={style.metrics} aria-live="polite">
+                {metrics.map(({ key, label, Icon }) => (
+                    <article key={key} className={style.metric} data-tone={key}>
+                        <span>
+                            <Icon size={18} />
+                            {label}
+                        </span>
+                        <strong>{data ? data.totals[key].toLocaleString("ru-RU") : "—"}</strong>
+                    </article>
+                ))}
             </div>
-
-            <div className={style.statsGrid}>
-                <article className={style.statItem}>
-                    <span className={style.statNumber}>{totals.newRequests}</span>
-                    <span className={style.statLabel}>Новые заявки</span>
-                </article>
-                <article className={style.statItem}>
-                    <span className={style.statNumber}>{totals.approved}</span>
-                    <span className={style.statLabel}>Одобренные заявки</span>
-                </article>
-                <article className={style.statItem}>
-                    <span className={style.statNumber}>{totals.rejected}</span>
-                    <span className={style.statLabel}>Отказы</span>
-                </article>
-                <article className={style.statItem}>
-                    <span className={style.statNumber}>{totals.all}</span>
-                    <span className={style.statLabel}>Всего за период</span>
-                </article>
-            </div>
-
-            <div className={style.contentGrid}>
-                <section className={style.chartPanel}>
-                    <div className={style.panelHeader}>
-                        <div>
-                            <h2>Динамика за 30 дней</h2>
-                            <p>{MONTHS[selectedMonth]} {selectedYear}</p>
+            <div className={style.content}>
+                <section className={style.chartPanel} aria-busy={data === undefined}>
+                    <header className={style.chartHeader}>
+                        <h2>Заявки по дням</h2>
+                        <div className={style.switcher} role="group" aria-label="Период графика">
+                            <button
+                                type="button"
+                                aria-pressed={period === "week"}
+                                onClick={() => setPeriod("week")}
+                            >
+                                7 дней
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={period === "month"}
+                                onClick={() => setPeriod("month")}
+                            >
+                                Месяц
+                            </button>
                         </div>
-
-                        <div className={style.legend}>
-                            <span className={style.legendNew}>Новые</span>
-                            <span className={style.legendApproved}>Одобрено</span>
-                            <span className={style.legendRejected}>Отказы</span>
+                    </header>
+                    {period === "month" && (
+                        <div className={style.pickers}>
+                            <select
+                                aria-label="Месяц"
+                                value={selection.month}
+                                onChange={(e) => setSelection({ ...selection, month: Number(e.target.value) })}
+                            >
+                                {months.map((month, i) => (
+                                    <option key={month} value={i + 1}>
+                                        {month}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                aria-label="Год"
+                                value={selection.year}
+                                onChange={(e) => setSelection({ ...selection, year: Number(e.target.value) })}
+                            >
+                                {Array.from({ length: 5 }, (_, i) => currentYear - 2 + i).map((year) => (
+                                    <option key={year}>{year}</option>
+                                ))}
+                            </select>
                         </div>
-                    </div>
-
-                    <div className={style.chartScroll}>
-                        <div className={style.chart} aria-label="График заявок по датам">
-                            {stats.map((item) => {
-                                const total = item.newRequests + item.approved + item.rejected;
-                                const height = Math.max(22, Math.round((total / maxTotal) * 100));
-
-                                return (
-                                    <div className={style.barColumn} key={item.day}>
-                                        <div className={style.barStack} style={{ height: `${height}%` }}>
-                                            <span
-                                                className={`${style.segment} ${style.segmentNew}`}
-                                                style={{ flexGrow: item.newRequests }}
-                                                tabIndex={0}
-                                            >
-                                                <span className={style.tooltip}>
-                                                    {item.day} {MONTHS[selectedMonth].toLowerCase()}: новые заявки - {item.newRequests}
-                                                </span>
-                                            </span>
-                                            <span
-                                                className={`${style.segment} ${style.segmentApproved}`}
-                                                style={{ flexGrow: item.approved }}
-                                                tabIndex={0}
-                                            >
-                                                <span className={style.tooltip}>
-                                                    {item.day} {MONTHS[selectedMonth].toLowerCase()}: одобрено - {item.approved}
-                                                </span>
-                                            </span>
-                                            <span
-                                                className={`${style.segment} ${style.segmentRejected}`}
-                                                style={{ flexGrow: item.rejected }}
-                                                tabIndex={0}
-                                            >
-                                                <span className={style.tooltip}>
-                                                    {item.day} {MONTHS[selectedMonth].toLowerCase()}: отказов - {item.rejected}
-                                                </span>
-                                            </span>
-                                        </div>
-                                        <span className={style.dayLabel}>{item.day}</span>
-                                    </div>
-                                );
-                            })}
+                    )}
+                    {data === undefined ? (
+                        <p className={style.empty} role="status">
+                            Загрузка статистики…
+                        </p>
+                    ) : data === null ? (
+                        <div className={style.empty} role="alert">
+                            Не удалось загрузить статистику за весь период.
+                            <button className={style.retry} type="button" onClick={() => setRetry((n) => n + 1)}>
+                                <RefreshCw size={17} />
+                                Повторить
+                            </button>
                         </div>
-                    </div>
+                    ) : data.totals.newRequests === 0 ? (
+                        <div className={style.empty} role="status">
+                            <ChartNoAxesColumn size={34} />
+                            За этот период заявок нет
+                        </div>
+                    ) : (
+                        <RequestChart key={label} days={data.days} />
+                    )}
                 </section>
-
-                <aside className={style.summaryPanel}>
-                    <div className={style.panelHeader}>
+                <aside className={style.summary}>
+                    <h2>Сводка</h2>
+                    <p>{label}</p>
+                    <dl>
                         <div>
-                            <h2>Сводка</h2>
-                            <p>Данные из базы заявок</p>
+                            <dt>В среднем за день</dt>
+                            <dd>
+                                {data ? data.average.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) : "—"}
+                            </dd>
                         </div>
-                    </div>
-
-                    <div className={style.summaryList}>
-                        <div className={style.summaryItem}>
-                            <span>Среднее заявок в день</span>
-                            <strong>{averagePerDay}</strong>
+                        <div>
+                            <dt>Доля одобрений</dt>
+                            <dd>{data ? percent(data.approvalRate) : "—"}</dd>
                         </div>
-                        <div className={style.summaryItem}>
-                            <span>Доля одобрений</span>
-                            <strong>{approvalRate}%</strong>
+                        <div>
+                            <dt>Доля отказов</dt>
+                            <dd>{data ? percent(data.rejectionRate) : "—"}</dd>
                         </div>
-                        <div className={style.summaryItem}>
-                            <span>Доля отказов</span>
-                            <strong>{rejectionRate}%</strong>
-                        </div>
-                    </div>
+                    </dl>
+                    <p>По дате подачи заявки в UTC. Доли рассчитаны от всех заявок за период.</p>
                 </aside>
             </div>
         </section>

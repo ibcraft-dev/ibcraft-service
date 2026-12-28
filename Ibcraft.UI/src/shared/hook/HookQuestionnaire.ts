@@ -15,7 +15,8 @@ type QuesionnaireType = {
 type AdminQuestionnaire = {
     id: string;
     userId: string;
-    userName?: string;
+    userName?: string | null;
+    minecraftUsername?: string | null;
     age: number;
     playingTime: string;
     acceptRule: boolean;

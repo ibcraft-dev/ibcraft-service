@@ -1,19 +1,13 @@
+import Link from "next/link";
 
-
-import BubbleBackground from "@components/EffectComponents/BubbleContainer";
-
-function NotFoundPage() {
-	return (
-        <>
-            <BubbleBackground/>
-            <div className="container" style={{height: "100vh"}}>
-                <div style={{display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", height: "100%", gap: "20px"}}>
-                    <h1 style={{fontSize: "150px"}}>404</h1>
-                    <p style={{fontSize: "50px"}}>Страница не найдена</p>
-                </div>
-            </div>
-        </>
-    )
+export default function NotFoundPage() {
+    return (
+        <main className="container" style={{ paddingBlock: "10vh", textAlign: "center" }}>
+            <h1>Страница не найдена</h1>
+            <p style={{ marginBlock: "1.25rem" }}>Ошибка 404</p>
+            <Link href="/" style={{ textDecoration: "underline" }}>
+                На главную
+            </Link>
+        </main>
+    );
 }
-
-export default NotFoundPage;

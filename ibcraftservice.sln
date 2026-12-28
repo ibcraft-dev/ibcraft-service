@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ibcraft.Application", "Ibcr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ibcraft.Infrastructure", "Ibcraft.Infrastructure\Ibcraft.Infrastructure.csproj", "{3841CFB0-B785-425F-8671-9F3B36E52EE0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ibcraft.Tests", "Ibcraft.Tests\Ibcraft.Tests.csproj", "{7EDDB8C3-1D44-497D-9885-19BEDF5760EE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -39,6 +41,10 @@ Global
 		{3841CFB0-B785-425F-8671-9F3B36E52EE0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3841CFB0-B785-425F-8671-9F3B36E52EE0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3841CFB0-B785-425F-8671-9F3B36E52EE0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7EDDB8C3-1D44-497D-9885-19BEDF5760EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7EDDB8C3-1D44-497D-9885-19BEDF5760EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7EDDB8C3-1D44-497D-9885-19BEDF5760EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7EDDB8C3-1D44-497D-9885-19BEDF5760EE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

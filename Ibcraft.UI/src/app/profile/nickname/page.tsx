@@ -4,7 +4,6 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PenLine } from "lucide-react";
 
-import BubbleControler from "@components/EffectComponents/BubbleControler";
 import Loader from "@components/Loader";
 import { fetchUpdateNikname, fetchUser, needsMinecraftNickname } from "@hooks/hookUser";
 
@@ -18,8 +17,6 @@ function NicknameForm() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const returnUrl = searchParams.get("returnUrl") || "/profile";
-
-    BubbleControler();
 
     useEffect(() => {
         const loadUser = async () => {
@@ -85,14 +82,16 @@ function NicknameForm() {
                             <span className={style.kicker}>Minecraft никнейм</span>
                             <h1>Введите ваш никнейм</h1>
                             <p className={style.formHint}>
-                                Он будет отображаться в профиле и в заявке на проходку. Без ника профиль и анкета закрыты.
+                                Он будет отображаться в профиле и в заявке на проходку. Без ника профиль и анкета
+                                закрыты.
                             </p>
                         </div>
 
                         <input
                             value={nickname}
                             type="text"
-                            placeholder="Например: Dragofox"
+                            aria-label="Никнейм в Minecraft"
+                            placeholder="Например, Dragofox"
                             autoFocus
                             onChange={(event) => setNickname(event.target.value)}
                         />

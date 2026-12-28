@@ -1,257 +1,80 @@
-.overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 150;
-    display: flex;
-    justify-content: flex-end;
-    background: rgba(0, 0, 0, 0.58);
-    backdrop-filter: blur(4px);
-}
-
 .sidebar {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    width: min(560px, 100%);
-    height: 100%;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    padding: 24px 24px calc(160px + env(safe-area-inset-bottom));
-    border-left: 1px solid rgba(255, 255, 255, 0.12);
-    background:
-        linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(32, 196, 151, 0.05)),
-        #13061e;
-    color: #fff;
-    box-shadow: -22px 0 60px rgba(0, 0, 0, 0.38);
+  composes: surface from "./glass.module.css";
 }
-
-.sidebar::-webkit-scrollbar {
-    width: 10px;
+.sidebar[data-side] {
+  background-color: #201936ed;
+  overflow-y: auto;
+  scroll-padding-block: 18px;
+  padding-bottom: env(safe-area-inset-bottom);
 }
-
-.sidebar::-webkit-scrollbar-track {
-    border-radius: 999px;
-    background: rgba(19, 6, 30, 0.9);
+.header,
+.section h3,
+.created {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-
-.sidebar::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: linear-gradient(180deg, var(--buttonscolor), var(--openelementcolor));
+.header {
+  padding-right: 36px;
+  margin-bottom: 16px;
 }
-
-.closeBtn {
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
-    cursor: pointer;
-    transition: background-color .2s ease, transform .2s ease;
+.header h2 {
+  overflow-wrap: anywhere;
 }
-
-.closeBtn:hover {
-    background: var(--buttonhovercolor);
-    transform: translateY(-1px);
+.header p,
+.section p,
+.created {
+  color: var(--subtle);
+  font-size: 0.875rem;
+  line-height: 1.55;
 }
-
-.sidebarHeader {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 16px;
-    align-items: center;
-    padding-right: 54px;
+.header p {
+  margin-top: 4px;
+  font-size: 0.8rem;
 }
-
-.avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 58px;
-    height: 58px;
-    border-radius: 8px;
-    color: #9ee7d0;
-    background: rgba(22, 169, 121, 0.14);
-    border: 1px solid rgba(158, 231, 208, 0.18);
-}
-
-.kicker {
-    display: block;
-    margin-bottom: 6px;
-    color: #9ee7d0;
-    font-size: 13px;
-    font-weight: 800;
-}
-
-.sidebarHeader h2 {
-    margin: 0;
-    font-size: 27px;
-    line-height: 1.15;
-    word-break: break-word;
-}
-
-.sidebarHeader p {
-    margin: 7px 0 0;
-    color: rgba(255, 255, 255, 0.58);
-    font-size: 13px;
-    word-break: break-all;
-}
-
 .section {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-    padding: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    background: rgba(11, 3, 18, 0.72);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-block: 20px;
 }
-
-.sectionTitle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: #fff;
+.section label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 550;
+  min-width: 0;
 }
-
-.sectionTitle svg {
-    color: #9ee7d0;
+.section input,
+.section select {
+  width: 100%;
+  background: #0e092673;
+  border: 1px solid #e6d9ff48;
+  border-radius: 13px;
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 8px 12px;
 }
-
-.sectionTitle h3 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 1.2;
+.section :disabled {
+  opacity: 0.85;
 }
-
-.formGroup {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
+.section [role="status"] {
+  color: #f3defd;
+  font-weight: 600;
 }
-
-.formGroup span,
-.switchRow span {
-    color: rgba(255, 255, 255, 0.68);
-    font-size: 14px;
-    font-weight: 800;
+.section h3 svg {
+  color: var(--lavender);
 }
-
-.formGroup input,
-.formGroup select,
-.passwordGrid input,
-.readonlyBox {
-    min-height: 44px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    outline: none;
-    padding: 0 13px;
-    background: #2a1e3e;
-    color: #fff;
-    font: inherit;
+.created {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
 }
-
-.formGroup input:focus,
-.formGroup select:focus,
-.passwordGrid input:focus {
-    border-color: rgba(158, 231, 208, 0.45);
+.created strong {
+  font-weight: 550;
+  color: white;
 }
-
-.readonlyBox {
-    display: flex;
-    align-items: center;
-}
-
-.switchRow {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 42px;
-}
-
-.switchRow input {
-    width: 20px;
-    height: 20px;
-    accent-color: #16a979;
-}
-
-.passwordGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-}
-
-.formMessage {
-    margin: 0;
-    color: #ffd166;
-    font-weight: 800;
-    line-height: 1.35;
-}
-
-.applyBtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: fit-content;
-    min-height: 44px;
-    border: 0;
-    border-radius: 8px;
-    padding: 0 18px;
-    background: var(--buttonscolor);
-    color: #fff;
-    font-size: 16px;
-    font-weight: 900;
-    cursor: pointer;
-    transition: background-color .2s ease, transform .2s ease, opacity .2s ease;
-}
-
-.applyBtn:hover {
-    background: var(--buttonhovercolor);
-    transform: translateY(-1px);
-}
-
-.applyBtn:disabled {
-    opacity: .62;
-    cursor: default;
-    transform: none;
-}
-
-@media (max-width: 620px) {
-    .overlay {
-        align-items: stretch;
-    }
-
-    .sidebar {
-        width: 100%;
-        padding: 18px 18px calc(170px + env(safe-area-inset-bottom));
-    }
-
-    .sidebarHeader {
-        padding-right: 50px;
-    }
-
-    .sidebarHeader h2 {
-        font-size: 23px;
-    }
-
-    .section {
-        padding: 16px;
-    }
-
-    .passwordGrid {
-        grid-template-columns: 1fr;
-    }
-
-    .applyBtn {
-        width: 100%;
-    }
+.apply {
+  composes: primary from "./glass.module.css";
 }

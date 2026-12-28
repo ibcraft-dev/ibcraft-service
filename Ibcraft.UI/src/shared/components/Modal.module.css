@@ -1,31 +1,55 @@
-.modal_overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.3);;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(32rem, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: inherit;
+  background: #241735;
+  border: 1px solid #ebddff40;
+  border-radius: 22px;
+  box-shadow: 0 24px 80px #08031399;
+  animation: open 0.18s ease-out;
 }
-
-.modal_content {
-    background-color: var(--elementcolor);
-    padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-    text-align: center;
+.dialog::backdrop {
+  background: #090514a8;
+  backdrop-filter: blur(4px);
 }
-
-.close_button{
-    margin-top: 10px;
-    padding: 10px 20px;
-    background-color: #dc3545;
-    color: white;
-    border: none;
-    border-radius: 45px;
-    cursor: pointer;
+.dialog[data-side] {
+  width: min(27rem, 100% - 16px);
+  height: calc(100dvh - 16px);
+  max-height: none;
+  margin: 8px 8px 8px auto;
 }
-
+.dialog[data-side="left"] {
+  margin: 8px auto 8px 8px;
+}
+.inner {
+  min-height: 100%;
+  padding: clamp(16px, 3vw, 30px);
+  position: relative;
+}
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: #faf1ff10;
+}
+.close:hover {
+  background: #ffffff20;
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

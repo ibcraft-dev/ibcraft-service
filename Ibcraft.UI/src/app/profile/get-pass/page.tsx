@@ -3,9 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useAlert } from "@components/alert/alertContext";
-import Alert from "@components/alert/succesAlert";
-import BubbleControler from "@components/EffectComponents/BubbleControler";
 import FormPass from "@components/forms/formspass";
 import ProtectedForm from "@components/forms/ProtectedForm";
 import Loader from "@components/Loader";
@@ -14,11 +11,8 @@ import { User } from "@hooks/IUser";
 
 export default function GetPenetrationPage() {
     const router = useRouter();
-    const { alertMessage, alertColor, alertSuccess } = useAlert();
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-
-    BubbleControler();
 
     useEffect(() => {
         const loadUser = async () => {
@@ -47,11 +41,6 @@ export default function GetPenetrationPage() {
 
     return (
         <ProtectedForm userId={user.id}>
-            {alertMessage && (
-                <Alert Success={alertSuccess} Color={alertColor}>
-                    {alertMessage}
-                </Alert>
-            )}
             <FormPass />
         </ProtectedForm>
     );

@@ -1,29 +1,9 @@
-"use client"
+import style from "./Loader.module.css";
 
-import { useEffect } from "react"
-
-import style from "./Loader.module.css"
-
-type LoaderProps = {
-    compact?: boolean;
-};
-
-export default function Loader({ compact = false }: LoaderProps) {
-
-    useEffect(() => {
-        document.body.style.background = "#13061E";
-    }, [])
-
+export default function Loader({ compact = false }: { compact?: boolean }) {
     return (
-        
-           <div className={`${style.container} ${compact ? style.compact : ""}`}>
-                <div className={style.loader}>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
-           </div>
-
-    )
+        <div role="status" className={compact ? style.compact : style.container}>
+            <span className={style.spinner} aria-hidden="true" /> Загрузка…
+        </div>
+    );
 }

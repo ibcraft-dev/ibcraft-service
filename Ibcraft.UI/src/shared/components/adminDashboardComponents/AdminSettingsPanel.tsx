@@ -5,6 +5,13 @@ import { fetchSocialSettings, updateSocialSettings } from "@hooks/hookAdmin";
 import { DEFAULT_MINECRAFT_VERSION, MINECRAFT_VERSION_PATTERN } from "@hooks/useMinecraftVersion";
 import style from "./adminSettings.module.css";
 
+function settingsError(status: number) {
+    if (status === 400) return "Проверьте формат ссылок и версии Minecraft.";
+    if (status === 401) return "Сессия истекла. Войдите в админку снова.";
+    if (status === 403) return "Недостаточно прав для управления настройками.";
+    return "Сервер недоступен или вернул ошибку. Повторите попытку позже.";
+}
+
 export default function AdminSettingsPanel() {
     const [telegramUrl, setTelegramUrl] = useState("/telegram");
     const [discordUrl, setDiscordUrl] = useState("/discord");
@@ -23,7 +30,7 @@ export default function AdminSettingsPanel() {
                 setMinecraftVersion(response.data.minecraftVersion || DEFAULT_MINECRAFT_VERSION);
                 setIsLoaded(true);
             } else {
-                setError("Не удалось загрузить настройки.");
+                setError(settingsError(response.status));
             }
         };
 
@@ -54,7 +61,7 @@ export default function AdminSettingsPanel() {
         setIsSaving(false);
 
         if (response.status !== 200) {
-            setError("Не удалось сохранить настройки. Проверьте ссылки и версию Minecraft.");
+            setError(settingsError(response.status));
             return;
         }
 
@@ -69,7 +76,7 @@ export default function AdminSettingsPanel() {
             <header className={style.header}>
                 <span className={style.kicker}>Админ-панель</span>
                 <h1>Настройки</h1>
-                <p>Общие настройки сайта: ссылки на социальные сети и текущая версия Minecraft.</p>
+                <p>Ссылки на сообщества и версия Minecraft.</p>
             </header>
 
             <form className={style.card} onSubmit={handleSubmit}>
@@ -83,17 +90,19 @@ export default function AdminSettingsPanel() {
                 <label className={style.field}>
                     <span>Ссылка на Telegram</span>
                     <input
+                        disabled={!isLoaded || isSaving}
                         value={telegramUrl}
                         onChange={(event) => setTelegramUrl(event.target.value)}
                         placeholder="https://t.me/ibcraft"
                         type="text"
                     />
-                    <small>Можно указать полный https:// адрес или внутренний путь сайта.</small>
+                    <small>Укажите полный адрес или внутренний путь сайта.</small>
                 </label>
 
                 <label className={style.field}>
                     <span>Ссылка на Discord</span>
                     <input
+                        disabled={!isLoaded || isSaving}
                         value={discordUrl}
                         onChange={(event) => setDiscordUrl(event.target.value)}
                         placeholder="https://discord.gg/example"
@@ -105,6 +114,7 @@ export default function AdminSettingsPanel() {
                 <label className={style.field}>
                     <span>Версия Minecraft</span>
                     <input
+                        disabled={!isLoaded || isSaving}
                         value={minecraftVersion}
                         onChange={(event) => setMinecraftVersion(event.target.value)}
                         placeholder="26.2"
@@ -115,8 +125,16 @@ export default function AdminSettingsPanel() {
                     <small>Эта версия будет отображаться на главной странице и в ответах на частые вопросы.</small>
                 </label>
 
-                {error && <p className={style.error}>{error}</p>}
-                {message && <p className={style.success}>{message}</p>}
+                {error && (
+                    <p role="alert" className={style.error}>
+                        {error}
+                    </p>
+                )}
+                {message && (
+                    <p role="status" className={style.success}>
+                        {message}
+                    </p>
+                )}
 
                 <button className={style.submit} type="submit" disabled={isSaving || !isLoaded}>
                     {isSaving ? "Сохранение..." : "Сохранить изменения"}

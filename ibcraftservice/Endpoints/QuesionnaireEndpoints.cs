@@ -129,12 +129,11 @@ namespace ibcraft.API.Endpoints
             IQuestionnaireService service,
             UserManager<UserEntity> userManager)
         {
-            Console.WriteLine("Log");
             var quer = await service.GetAllQuestionnaire();
             var userIds = quer.Select(q => q.UserId).ToHashSet();
             var users = await userManager.Users
                 .Where(user => userIds.Contains(user.Id))
-                .ToDictionaryAsync(user => user.Id, user => user.Nikname ?? user.UserName ?? user.Email);
+                .ToDictionaryAsync(user => user.Id, user => user.Nikname);
 
             var response = quer.Select(q => new QuesionnaireResponse(
                 q.Id, 
@@ -148,7 +147,7 @@ namespace ibcraft.API.Endpoints
                 q.BuildingLevel, 
                 q.AdequacyLevel, 
                 q.Description, 
-                q.Status));
+                q.Status) { MinecraftUsername = users.GetValueOrDefault(q.UserId) });
 
             return Results.Ok(response);
         }

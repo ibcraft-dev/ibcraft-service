@@ -1,25 +1,30 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { CheckCircle2, KeyRound, Save, Shield, UserRound, X } from "lucide-react";
-import {
-    AdminManagedUser,
-    updateAdminUser,
-    updateAdminUserPassword,
-} from "@hooks/hookAdmin";
+import { type FormEvent, useState } from "react";
+import { KeyRound, Save, UserRound } from "lucide-react";
+import { type AdminManagedUser, updateAdminUser, updateAdminUserPassword } from "@hooks/hookAdmin";
+import Modal from "../Modal";
+import PlayerAvatar from "./PlayerAvatar";
+import { adminDate } from "./adminDate";
 import styles from "./UserSidebar.module.css";
 
 type Props = {
-    isOpen: boolean;
     onClose: () => void;
     user: AdminManagedUser;
     onUserUpdate: (user: AdminManagedUser) => void;
 };
 
-export default function AdminSideBarUser({ isOpen, onClose, user, onUserUpdate }: Props) {
-    const [nickname, setNickname] = useState(user.username);
+function errorFor(status: number) {
+    if (status === 401) return "Сессия истекла. Войдите снова.";
+    if (status === 403) return "Недостаточно прав для этого изменения. Обновите список пользователей.";
+    if (status === 404) return "Пользователь не найден.";
+    if (status === 400) return "Проверьте введённые данные. Возможно, значение уже используется.";
+    return "Изменения не сохранены. Повторите попытку позже.";
+}
+
+export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props) {
+    const [nickname, setNickname] = useState(user.minecraftUsername ?? "");
     const [email, setEmail] = useState(user.email);
-    const [emailConfirmed, setEmailConfirmed] = useState(user.emailVerified);
     const [role, setRole] = useState(user.role);
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,168 +32,149 @@ export default function AdminSideBarUser({ isOpen, onClose, user, onUserUpdate }
     const [isPasswordSaving, setIsPasswordSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [passwordMessage, setPasswordMessage] = useState("");
+    const { canEdit, canChangeRole } = user.permissions;
 
-    useEffect(() => {
-        setNickname(user.username);
-        setEmail(user.email);
-        setEmailConfirmed(user.emailVerified);
-        setRole(user.role);
-        setPassword("");
-        setConfirmPassword("");
-        setMessage("");
-        setPasswordMessage("");
-    }, [user]);
-
-    useEffect(() => {
-        document.body.style.overflow = isOpen ? "hidden" : "";
-        return () => {
-            document.body.style.overflow = "";
-        };
-    }, [isOpen]);
-
-    if (!isOpen) return null;
-
-    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (!canEdit || isSaving) return;
         setIsSaving(true);
         setMessage("");
-
         const response = await updateAdminUser(user.id, {
             nickname,
             email,
-            emailConfirmed,
-            role,
+            ...(canChangeRole && role !== user.role ? { role } : {}),
         });
-
         if (response.data) {
             onUserUpdate(response.data);
+            setNickname(response.data.minecraftUsername ?? "");
+            setEmail(response.data.email);
+            setRole(response.data.role);
             setMessage("Изменения сохранены.");
         } else {
-            setMessage("Не удалось сохранить. Проверь API или права администратора.");
+            setMessage(errorFor(response.status));
         }
-
         setIsSaving(false);
-    };
+    }
 
-    const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setPasswordMessage("");
-
+        if (!canEdit || isPasswordSaving) return;
         if (!password || password !== confirmPassword) {
             setPasswordMessage("Пароли должны совпадать.");
             return;
         }
-
+        setPasswordMessage("");
         setIsPasswordSaving(true);
         const response = await updateAdminUserPassword(user.id, password, confirmPassword);
-
         if (response.status >= 200 && response.status < 300) {
             setPassword("");
             setConfirmPassword("");
-            setPasswordMessage("Пароль обновлен.");
+            setPasswordMessage("Пароль обновлён.");
         } else {
-            setPasswordMessage("Не удалось обновить пароль.");
+            setPasswordMessage(
+                response.status === 400 ? "Пароль не соответствует требованиям." : errorFor(response.status),
+            );
         }
-
         setIsPasswordSaving(false);
-    };
+    }
 
     return (
-        <div className={styles.overlay}>
-            <aside className={styles.sidebar} aria-label="Редактирование пользователя">
-                <button className={styles.closeBtn} onClick={onClose} type="button" aria-label="Закрыть">
-                    <X size={22} />
-                </button>
-
-                <header className={styles.sidebarHeader}>
-                    <span className={styles.avatar}>
-                        {role.toLowerCase() === "admin" ? <Shield size={24} /> : <UserRound size={24} />}
-                    </span>
-                    <div>
-                        <span className={styles.kicker}>Изменить пользователя</span>
-                        <h2>{user.username}</h2>
-                        <p>ID: {user.id}</p>
-                    </div>
-                </header>
-
-                <form className={styles.section} onSubmit={handleSubmit}>
-                    <div className={styles.sectionTitle}>
-                        <CheckCircle2 size={20} />
-                        <h3>Основные данные</h3>
-                    </div>
-
-                    <label className={styles.formGroup}>
-                        <span>Ник игрока</span>
-                        <input value={nickname} onChange={(event) => setNickname(event.target.value)} />
-                    </label>
-
-                    <label className={styles.formGroup}>
-                        <span>Email</span>
-                        <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" />
-                    </label>
-
-                    <label className={styles.switchRow}>
-                        <input
-                            checked={emailConfirmed}
-                            onChange={(event) => setEmailConfirmed(event.target.checked)}
-                            type="checkbox"
-                        />
-                        <span>Email подтвержден</span>
-                    </label>
-
-                    <div className={styles.formGroup}>
-                        <span>Дата создания</span>
-                        <div className={styles.readonlyBox}>
-                            {new Date(user.createdAt).toLocaleDateString("ru-RU")}
-                        </div>
-                    </div>
-
-                    <label className={styles.formGroup}>
-                        <span>Роль</span>
-                        <select value={role} onChange={(event) => setRole(event.target.value)}>
-                            <option value="User">Пользователь</option>
-                            <option value="Moderator">Модератор</option>
-                            <option value="Admin">Администратор</option>
-                        </select>
-                    </label>
-
-                    {message && <p className={styles.formMessage}>{message}</p>}
-
-                    <button className={styles.applyBtn} type="submit" disabled={isSaving}>
+        <Modal isOpen onClose={onClose} label="Карточка пользователя" className={styles.sidebar} side="right">
+            <header className={styles.header}>
+                <PlayerAvatar minecraftUsername={user.minecraftUsername} size={52} />
+                <div>
+                    <h2>{user.username}</h2>
+                    <p>ID {user.id}</p>
+                </div>
+            </header>
+            <form className={styles.section} onSubmit={handleSubmit}>
+                <h3>
+                    <UserRound size={18} />
+                    Основные данные
+                </h3>
+                <label>
+                    Ник игрока
+                    <input
+                        value={nickname}
+                        maxLength={60}
+                        required={!!user.minecraftUsername}
+                        disabled={!canEdit}
+                        onChange={(event) => setNickname(event.target.value)}
+                    />
+                </label>
+                <label>
+                    Email
+                    <input
+                        value={email}
+                        required
+                        disabled={!canEdit}
+                        onChange={(event) => setEmail(event.target.value)}
+                        type="email"
+                    />
+                </label>
+                <div className={styles.created}>
+                    Дата создания <strong>{adminDate(user.createdAt)}</strong>
+                </div>
+                <label>
+                    Роль
+                    <select
+                        value={role}
+                        disabled={!canChangeRole}
+                        onChange={(event) => setRole(event.target.value)}
+                    >
+                        <option value="User">Пользователь</option>
+                        <option value="Moderator">Модератор</option>
+                        <option value="Admin">Администратор</option>
+                    </select>
+                </label>
+                {!canChangeRole && (
+                    <p>
+                        {canEdit
+                            ? "Для этого аккаунта смена роли недоступна."
+                            : "Аккаунт доступен только для просмотра."}
+                    </p>
+                )}
+                {message && <p role="status">{message}</p>}
+                {canEdit && (
+                    <button className={styles.apply} type="submit" disabled={isSaving}>
                         <Save size={17} />
-                        {isSaving ? "Сохранение..." : "Применить"}
+                        {isSaving ? "Сохранение…" : "Применить"}
                     </button>
-                </form>
-
+                )}
+            </form>
+            {canEdit && (
                 <form className={styles.section} onSubmit={handlePasswordSubmit}>
-                    <div className={styles.sectionTitle}>
-                        <KeyRound size={20} />
-                        <h3>Обновление пароля</h3>
-                    </div>
-
-                    <div className={styles.passwordGrid}>
+                    <h3>
+                        <KeyRound size={18} />
+                        Обновление пароля
+                    </h3>
+                    <label>
+                        Новый пароль
                         <input
                             value={password}
+                            required
+                            autoComplete="new-password"
                             onChange={(event) => setPassword(event.target.value)}
                             type="password"
-                            placeholder="Новый пароль"
                         />
+                    </label>
+                    <label>
+                        Повтор пароля
                         <input
                             value={confirmPassword}
+                            required
+                            autoComplete="new-password"
                             onChange={(event) => setConfirmPassword(event.target.value)}
                             type="password"
-                            placeholder="Повтор пароля"
                         />
-                    </div>
-
-                    {passwordMessage && <p className={styles.formMessage}>{passwordMessage}</p>}
-
-                    <button className={styles.applyBtn} type="submit" disabled={isPasswordSaving}>
+                    </label>
+                    {passwordMessage && <p role="status">{passwordMessage}</p>}
+                    <button type="submit" disabled={isPasswordSaving} className={styles.apply}>
                         <KeyRound size={17} />
-                        {isPasswordSaving ? "Обновление..." : "Обновить"}
+                        {isPasswordSaving ? "Обновление…" : "Обновить"}
                     </button>
                 </form>
-            </aside>
-        </div>
+            )}
+        </Modal>
     );
 }

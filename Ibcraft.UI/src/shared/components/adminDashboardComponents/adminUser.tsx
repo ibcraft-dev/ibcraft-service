@@ -1,59 +1,25 @@
 "use client";
 
-import {
-    Ban,
-    ChevronLeft,
-    ChevronRight,
-    MoreVertical,
-    Pencil,
-    Search,
-    Shield,
-    Trash2,
-    UserRound,
-} from "lucide-react";
+import { Ban, MoreVertical, Pencil, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-    AdminManagedUser,
-    deleteAdminUser,
-    fetchAdminUsers,
-    toggleAdminUserBan,
-} from "@hooks/hookAdmin";
-import AdminContainer from "./adminContainer";
+import { AdminManagedUser, deleteAdminUser, fetchAdminUsers, toggleAdminUserBan } from "@hooks/hookAdmin";
+import PlayerAvatar from "./PlayerAvatar";
+import Pagination from "./Pagination";
+import { adminDate } from "./adminDate";
 import AdminSideBarUser from "./adminSideBarUser";
 import style from "./adminNav.module.css";
 
-const demoUsers: AdminManagedUser[] = [
-    {
-        id: "demo-admin",
-        username: "IlyaBot",
-        role: "Admin",
-        roles: ["Admin"],
-        email: "admin@mail.com",
-        createdAt: "2023-10-01T12:00:00Z",
-        emailVerified: true,
-        isBanned: false,
-    },
-    {
-        id: "demo-user",
-        username: "Dragofox",
-        role: "User",
-        roles: ["User"],
-        email: "foxgay@mail.com",
-        createdAt: "2023-09-01T13:00:00Z",
-        emailVerified: true,
-        isBanned: false,
-    },
-];
-
 export default function AdminUsers() {
-    const [users, setUsers] = useState<AdminManagedUser[]>(demoUsers);
+    const [users, setUsers] = useState<AdminManagedUser[]>([]);
     const [selectedUser, setSelectedUser] = useState<AdminManagedUser | null>(null);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
-    const [isLoading, setIsLoading] = useState(false);
-    const [message, setMessage] = useState("Демо-данные, пока API недоступен.");
+    const [isLoading, setIsLoading] = useState(true);
+    const [message, setMessage] = useState("");
+    const [retry, setRetry] = useState(0);
+    const [failed, setFailed] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -72,44 +38,37 @@ export default function AdminUsers() {
     }, [search, pageSize]);
 
     useEffect(() => {
-        const timeoutId = window.setTimeout(async () => {
-            setIsLoading(true);
-            const response = await fetchAdminUsers(search.trim());
+        let active = true;
+        setIsLoading(true);
+        setOpenMenuId(null);
+        const timer = window.setTimeout(
+            async () => {
+                const response = await fetchAdminUsers(search.trim());
+                if (!active) return;
+                setFailed(!response.data);
+                setUsers(response.data ?? []);
+                setMessage(response.data ? "" : "Не удалось загрузить пользователей.");
+                setIsLoading(false);
+            },
+            search ? 280 : 0,
+        );
+        return () => {
+            active = false;
+            window.clearTimeout(timer);
+        };
+    }, [search, retry]);
 
-            if (response.data) {
-                setUsers(response.data);
-                setMessage(response.data.length ? "Данные загружены из API." : "Пользователи не найдены.");
-            } else {
-                const normalizedSearch = search.trim().toLowerCase();
-                const filteredDemoUsers = demoUsers.filter((user) =>
-                    user.username.toLowerCase().includes(normalizedSearch)
-                );
-
-                setUsers(filteredDemoUsers);
-                setMessage("API недоступен, показаны демо-данные.");
-            }
-
-            setIsLoading(false);
-        }, 280);
-
-        return () => window.clearTimeout(timeoutId);
-    }, [search]);
-
-    const totalAdmins = useMemo(
-        () => users.filter((user) => user.role.toLowerCase() === "admin").length,
-        [users]
-    );
+    const totalAdmins = useMemo(() => users.filter((user) => user.role.toLowerCase() === "admin").length, [users]);
 
     const pageCount = Math.max(1, Math.ceil(users.length / pageSize));
     const visibleUsers = users.slice((page - 1) * pageSize, page * pageSize);
-    const firstVisible = users.length ? (page - 1) * pageSize + 1 : 0;
-    const lastVisible = Math.min(page * pageSize, users.length);
+    useEffect(() => {
+        setPage((p) => Math.min(p, pageCount));
+    }, [pageCount]);
 
     const handleUserUpdate = (updatedUser: AdminManagedUser) => {
-        setUsers((currentUsers) =>
-            currentUsers.map((user) => (user.id === updatedUser.id ? updatedUser : user))
-        );
-        setSelectedUser(updatedUser);
+        setUsers((currentUsers) => currentUsers.map((user) => (user.id === updatedUser.id ? updatedUser : user)));
+        setSelectedUser((current) => (current?.id === updatedUser.id ? updatedUser : current));
     };
 
     const handleBanToggle = async (user: AdminManagedUser) => {
@@ -119,15 +78,13 @@ export default function AdminUsers() {
 
         if (response.data) {
             setUsers((currentUsers) =>
-                currentUsers.map((currentUser) =>
-                    currentUser.id === user.id ? response.data : currentUser
-                )
+                currentUsers.map((currentUser) => (currentUser.id === user.id ? response.data : currentUser)),
             );
             setMessage(nextBannedState ? `${user.username} забанен.` : `${user.username} разбанен.`);
             return;
         }
 
-        setMessage("Не удалось изменить бан. Проверь API или права администратора.");
+        setMessage("Не удалось изменить бан. Проверьте права доступа.");
     };
 
     const handleDelete = async (user: AdminManagedUser) => {
@@ -148,20 +105,20 @@ export default function AdminUsers() {
             return;
         }
 
-        setMessage("Не удалось удалить пользователя. Проверь API или права администратора.");
+        setMessage("Не удалось удалить пользователя. Проверьте права доступа.");
     };
 
     return (
-        <AdminContainer>
-            <section className={style.usersPage}>
-                <header className={style.usersHeader}>
+        <>
+            <section className={style.page}>
+                <header className={style.header}>
                     <div>
                         <span className={style.kicker}>Админ-панель</span>
                         <h1>Пользователи</h1>
                         <p>Поиск, роли и быстрые действия по аккаунтам сервера.</p>
                     </div>
 
-                    <div className={style.usersStats}>
+                    <div className={style.stats}>
                         <div>
                             <strong>{users.length}</strong>
                             <span>найдено</span>
@@ -173,153 +130,142 @@ export default function AdminUsers() {
                     </div>
                 </header>
 
-                <div className={style.usersToolbar}>
+                <div className={style.toolbar}>
                     <label className={style.searchBox}>
                         <Search size={19} />
                         <input
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Поиск по нику"
+                            placeholder="Никнейм или email"
+                            aria-label="Поиск пользователей"
                             type="search"
                         />
                     </label>
-                    <span className={style.toolbarStatus}>{isLoading ? "Загрузка..." : message}</span>
+                    <span role="status" className={style.toolbarStatus}>
+                        {isLoading ? "Загрузка..." : message}
+                    </span>
+                    {failed && (
+                        <button type="button" className={style.action} onClick={() => setRetry((n) => n + 1)}>
+                            Повторить
+                        </button>
+                    )}
                 </div>
 
-                <div className={style.usersList} ref={menuRef}>
-                    {visibleUsers.map((user) => (
-                        <article className={style.userRow} key={user.id}>
-                            <button
-                                className={style.userMain}
-                                type="button"
-                                onClick={() => setSelectedUser(user)}
-                            >
-                                <span className={style.avatarBadge}>
-                                    {user.role.toLowerCase() === "admin" ? <Shield size={20} /> : <UserRound size={20} />}
-                                </span>
-                                <span className={style.userText}>
-                                    <span>
-                                        {user.username}
-                                        <em className={user.role.toLowerCase() === "admin" ? style.roleAdmin : style.roleUser}>
-                                            {user.role}
-                                        </em>
-                                    </span>
-                                    <small>{user.email || "Email не указан"}</small>
-                                </span>
-                            </button>
-
-                            <div className={style.userMeta}>
-                                <span>{new Date(user.createdAt).toLocaleDateString("ru-RU")}</span>
-                                <span className={user.emailVerified ? style.verified : style.unverified}>
-                                    {user.emailVerified ? "Email подтвержден" : "Email не подтвержден"}
-                                </span>
-                                {user.isBanned && <span className={style.banned}>Забанен</span>}
-                            </div>
-
-                            <div className={style.actionCell}>
+                <div className={style.list} ref={menuRef}>
+                    {!isLoading &&
+                        visibleUsers.map((user) => (
+                            <article className={style.row} key={user.id}>
                                 <button
+                                    className={style.userMain}
                                     type="button"
-                                    className={style.moreButton}
-                                    aria-label={`Действия для ${user.username}`}
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        setOpenMenuId((currentId) => currentId === user.id ? null : user.id);
-                                    }}
+                                    onClick={() => setSelectedUser(user)}
                                 >
-                                    <MoreVertical size={21} />
+                                    <PlayerAvatar minecraftUsername={user.minecraftUsername} />
+                                    <span className={style.text}>
+                                        <span>
+                                            {user.username}
+                                            <em
+                                                className={
+                                                    user.role.toLowerCase() === "admin"
+                                                        ? style.roleAdmin
+                                                        : style.roleUser
+                                                }
+                                            >
+                                                {user.role}
+                                            </em>
+                                        </span>
+                                        <small>{user.email || "Email не указан"}</small>
+                                    </span>
                                 </button>
 
-                                {openMenuId === user.id && (
-                                    <div className={style.actionMenu}>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedUser(user);
-                                                setOpenMenuId(null);
-                                            }}
-                                        >
-                                            <Pencil size={16} />
-                                            Изменить
-                                        </button>
-                                        {user.role.toLowerCase() !== "admin" && (
-                                            <>
-                                                <button type="button" onClick={() => handleBanToggle(user)}>
-                                                    <Ban size={16} />
-                                                    {user.isBanned ? "Разбанить" : "Забанить"}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className={style.dangerAction}
-                                                    onClick={() => handleDelete(user)}
-                                                >
-                                                    <Trash2 size={16} />
-                                                    Удалить
-                                                </button>
-                                            </>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </article>
-                    ))}
+                                <div className={style.userMeta}>
+                                    <span>{adminDate(user.createdAt)}</span>
+                                    {user.isBanned && <span className={style.banned}>Забанен</span>}
+                                </div>
 
-                    {!users.length && (
+                                <div
+                                    className={style.actionCell}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Escape") {
+                                            setOpenMenuId(null);
+                                            e.currentTarget.querySelector("button")?.focus();
+                                        }
+                                    }}
+                                >
+                                    <button
+                                        type="button"
+                                        className={style.iconButton}
+                                        aria-expanded={openMenuId === user.id}
+                                        aria-label={`Действия для ${user.username}`}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            setOpenMenuId((currentId) => (currentId === user.id ? null : user.id));
+                                        }}
+                                    >
+                                        <MoreVertical size={21} />
+                                    </button>
+
+                                    {openMenuId === user.id && (
+                                        <div className={style.actionMenu}>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedUser(user);
+                                                    setOpenMenuId(null);
+                                                }}
+                                            >
+                                                <Pencil size={16} />
+                                                {user.permissions.canEdit ? "Изменить" : "Посмотреть"}
+                                            </button>
+                                            {user.permissions.canModerate && (
+                                                <>
+                                                    <button type="button" onClick={() => handleBanToggle(user)}>
+                                                        <Ban size={16} />
+                                                        {user.isBanned ? "Разбанить" : "Забанить"}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={style.dangerAction}
+                                                        onClick={() => handleDelete(user)}
+                                                    >
+                                                        <Trash2 size={16} />
+                                                        Удалить
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </article>
+                        ))}
+
+                    {!isLoading && !failed && !users.length && (
                         <div className={style.emptyState}>
                             <Search size={32} />
                             <p>Пользователи по такому нику не найдены.</p>
                         </div>
                     )}
 
-                    {!!users.length && (
-                        <footer className={style.usersFooter}>
-                            <span>
-                                {firstVisible}-{lastVisible} из {users.length}
-                            </span>
-
-                            <label className={style.pageSizeSelect}>
-                                На странице
-                                <select
-                                    value={pageSize}
-                                    onChange={(event) => setPageSize(Number(event.target.value))}
-                                >
-                                    <option value={10}>10</option>
-                                    <option value={20}>20</option>
-                                    <option value={30}>30</option>
-                                </select>
-                            </label>
-
-                            <div className={style.paginationControls}>
-                                <button
-                                    type="button"
-                                    onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
-                                    disabled={page === 1}
-                                    aria-label="Предыдущая страница"
-                                >
-                                    <ChevronLeft size={18} />
-                                </button>
-                                <strong>{page} из {pageCount}</strong>
-                                <button
-                                    type="button"
-                                    onClick={() => setPage((currentPage) => Math.min(pageCount, currentPage + 1))}
-                                    disabled={page === pageCount}
-                                    aria-label="Следующая страница"
-                                >
-                                    <ChevronRight size={18} />
-                                </button>
-                            </div>
-                        </footer>
+                    {!isLoading && (
+                        <Pagination
+                            count={users.length}
+                            page={page}
+                            pageSize={pageSize}
+                            setPage={setPage}
+                            setPageSize={setPageSize}
+                        />
                     )}
                 </div>
             </section>
 
             {selectedUser && (
                 <AdminSideBarUser
-                    isOpen={!!selectedUser}
+                    key={selectedUser.id}
                     onClose={() => setSelectedUser(null)}
                     user={selectedUser}
                     onUserUpdate={handleUserUpdate}
                 />
             )}
-        </AdminContainer>
+        </>
     );
 }

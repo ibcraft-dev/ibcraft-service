@@ -1,3 +1,25 @@
-.disabled {
+.sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.sky span {
+  position: absolute;
+  bottom: -40px;
+  aspect-ratio: 1;
+  background: #d78cff10;
+  mask: url("/Vector.svg") center/contain no-repeat;
+  animation: drift linear infinite;
+}
+@keyframes drift {
+  to {
+    transform: translateY(-110vh);
+  }
+}
+@media (prefers-reduced-motion: reduce), (max-width: 640px) {
+  .sky {
     display: none;
+  }
 }

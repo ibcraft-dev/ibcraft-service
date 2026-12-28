@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 using Ibcraft.Application.Abstracts.Auth;
 using Ibcraft.Application.Entity;
 using Ibcraft.DataAccess;
@@ -11,6 +12,7 @@ namespace ibcraft.API.Endpoints;
 
 public static class AdminEndpoints
 {
+    public const string UserRole = "User";
     public const string AdminRole = "Admin";
     public const string ModeratorRole = "Moderator";
     private const string AccessTokenCookieName = "ACCESS_TOKEN";
@@ -47,7 +49,7 @@ public static class AdminEndpoints
     {
         var user = await userManager.FindByEmailAsync(request.Email);
 
-        if (user is null || !await userManager.CheckPasswordAsync(user, request.Password))
+        if (user is null || await userManager.IsLockedOutAsync(user) || !await userManager.CheckPasswordAsync(user, request.Password))
         {
             return Results.Unauthorized();
         }
@@ -130,11 +132,15 @@ public static class AdminEndpoints
     }
 
     private static async Task<IResult> Users(
+        HttpContext context,
         [FromQuery] string? search,
-        [FromServices] UserManager<UserEntity> userManager)
+        [FromServices] UserManager<UserEntity> userManager,
+        [FromServices] IbCraftDbContext db)
     {
-        var query = userManager.Users.AsNoTracking();
+        var actor = await AccountActor.Resolve(context.User, userManager);
+        if (actor is null) return Results.Forbid();
 
+        var query = userManager.Users.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
             var normalizedSearch = search.Trim().ToLower();
@@ -143,184 +149,139 @@ public static class AdminEndpoints
                 (user.Email != null && user.Email.ToLower().Contains(normalizedSearch)));
         }
 
-        var users = await query
-            .OrderBy(user => user.Nikname ?? user.UserName ?? user.Email)
-            .Take(80)
-            .ToListAsync();
-
-        var response = new List<object>(users.Count);
-
-        foreach (var user in users)
-        {
-            var roles = await userManager.GetRolesAsync(user);
-            response.Add(ToAdminUserResponse(user, roles));
-        }
-
-        return Results.Ok(response);
+        var users = await query.OrderBy(user => user.Nikname ?? user.UserName ?? user.Email)
+            .Take(80).ToListAsync();
+        // Load the roles for the whole search result in one query.
+        var ids = users.Select(user => user.Id).ToArray();
+        var memberships = await (from member in db.UserRoles
+                                 join role in db.Roles on member.RoleId equals role.Id
+                                 where ids.Contains(member.UserId) && role.Name != null
+                                 select new { member.UserId, role.Name }).ToListAsync();
+        var roles = memberships.ToLookup(m => m.UserId, m => m.Name!);
+        return Results.Ok(users.Select(user => ToAdminUserResponse(user, roles[user.Id].ToList(), actor)));
     }
 
-    private static async Task<IResult> UpdateUser(
+    private static Task<IResult> UpdateUser(
         Guid id,
+        HttpContext context,
         [FromBody] AdminUpdateUserRequest request,
         [FromServices] UserManager<UserEntity> userManager,
-        [FromServices] RoleManager<IdentityRole<Guid>> roleManager)
-    {
-        var user = await userManager.FindByIdAsync(id.ToString());
-
-        if (user is null)
+        [FromServices] RoleManager<IdentityRole<Guid>> roleManager,
+        [FromServices] IbCraftDbContext db) =>
+        WithAccount(id, context, userManager, db, async (user, actor, roles, permissions) =>
         {
-            return Results.NotFound();
-        }
+            if (!permissions.CanEdit) return Results.Forbid();
 
-        var nickname = request.Nickname?.Trim();
-        if (string.IsNullOrWhiteSpace(nickname) || nickname.Length > UserEntityFactory.MAX_NIKNAME_LENGTH)
-        {
-            return Results.BadRequest(new { message = "Nickname must be between 1 and 60 characters." });
-        }
-
-        var email = request.Email?.Trim();
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            return Results.BadRequest(new { message = "Email is required." });
-        }
-
-        user.Nikname = nickname;
-
-        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
-        {
-            var setEmailResult = await userManager.SetEmailAsync(user, email);
-            if (!setEmailResult.Succeeded)
+            var role = request.Role?.Trim();
+            if (role is not (null or AdminRole or ModeratorRole or UserRole))
             {
-                return Results.BadRequest(new { errors = setEmailResult.Errors.Select(error => error.Description) });
+                return Results.BadRequest(new { message = "Неизвестная роль." });
             }
 
-            var setUserNameResult = await userManager.SetUserNameAsync(user, email);
-            if (!setUserNameResult.Succeeded)
+            // Omitted and unchanged roles preserve all memberships, including multiple roles.
+            var changeRole = role != null && role != AccountActor.HighestRole(roles);
+            if (changeRole && !permissions.CanChangeRole) return Results.Forbid();
+
+            var nickname = request.Nickname?.Trim();
+            // An external account can still be waiting for its first Minecraft nickname.
+            if ((string.IsNullOrEmpty(nickname) && !string.IsNullOrEmpty(user.Nikname)) ||
+                nickname?.Length > UserEntityFactory.MAX_NIKNAME_LENGTH)
             {
-                return Results.BadRequest(new { errors = setUserNameResult.Errors.Select(error => error.Description) });
+                return Results.BadRequest(new { message = "Укажите никнейм длиной от 1 до 60 символов." });
             }
-        }
-
-        user.EmailConfirmed = request.EmailConfirmed;
-
-        var updateResult = await userManager.UpdateAsync(user);
-        if (!updateResult.Succeeded)
-        {
-            return Results.BadRequest(new { errors = updateResult.Errors.Select(error => error.Description) });
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.Role))
-        {
-            var role = request.Role.Trim();
-
-            if (!await roleManager.RoleExistsAsync(role))
+            var email = request.Email?.Trim();
+            if (string.IsNullOrWhiteSpace(email))
             {
-                var createRoleResult = await roleManager.CreateAsync(new IdentityRole<Guid>(role));
-                if (!createRoleResult.Succeeded)
+                return Results.BadRequest(new { message = "Укажите email." });
+            }
+
+            // Identity can save on each call. Every failure before commit rolls back the full edit.
+            if (!string.IsNullOrEmpty(nickname)) user.Nikname = nickname;
+            if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            {
+                var setEmail = await userManager.SetEmailAsync(user, email);
+                if (!setEmail.Succeeded) return IdentityError(setEmail);
+                var setName = await userManager.SetUserNameAsync(user, email);
+                if (!setName.Succeeded) return IdentityError(setName);
+            }
+            var update = await userManager.UpdateAsync(user);
+            if (!update.Succeeded) return IdentityError(update);
+
+            if (changeRole && role != null)
+            {
+                if (!await roleManager.RoleExistsAsync(role))
                 {
-                    return Results.BadRequest(new { errors = createRoleResult.Errors.Select(error => error.Description) });
+                    var create = await roleManager.CreateAsync(new IdentityRole<Guid>(role));
+                    if (!create.Succeeded) return IdentityError(create);
                 }
+                var remove = await userManager.RemoveFromRolesAsync(user, roles);
+                if (!remove.Succeeded) return IdentityError(remove);
+                var add = await userManager.AddToRoleAsync(user, role);
+                if (!add.Succeeded) return IdentityError(add);
+                roles = await userManager.GetRolesAsync(user);
             }
 
-            var currentRoles = await userManager.GetRolesAsync(user);
-            var removeRolesResult = await userManager.RemoveFromRolesAsync(user, currentRoles);
-            if (!removeRolesResult.Succeeded)
+            return Results.Ok(ToAdminUserResponse(user, roles, actor));
+        });
+
+    private static IResult IdentityError(IdentityResult result) =>
+        Results.BadRequest(new { errors = result.Errors.Select(error => error.Description) });
+
+    private static Task<IResult> UpdateUserPassword(
+        Guid id, HttpContext context, [FromBody] AdminUpdatePasswordRequest request,
+        [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db) =>
+        WithAccount(id, context, userManager, db, async (user, _, _, permissions) =>
+        {
+            if (!permissions.CanEdit) return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(request.Password) || request.Password != request.ConfirmPassword)
             {
-                return Results.BadRequest(new { errors = removeRolesResult.Errors.Select(error => error.Description) });
+                return Results.BadRequest(new { message = "Пароли должны совпадать." });
             }
 
-            var addRoleResult = await userManager.AddToRoleAsync(user, role);
-            if (!addRoleResult.Succeeded)
-            {
-                return Results.BadRequest(new { errors = addRoleResult.Errors.Select(error => error.Description) });
-            }
-        }
+            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+            var result = await userManager.ResetPasswordAsync(user, token, request.Password);
+            return result.Succeeded ? Results.Ok() : IdentityError(result);
+        });
 
+    private static Task<IResult> ToggleUserBan(
+        Guid id, HttpContext context, [FromBody] AdminBanUserRequest request,
+        [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db) =>
+        WithAccount(id, context, userManager, db, async (user, actor, roles, permissions) =>
+        {
+            if (!permissions.CanModerate) return Results.Forbid();
+            user.LockoutEnabled = true;
+            user.LockoutEnd = request.IsBanned ? DateTimeOffset.MaxValue : null;
+            var update = await userManager.UpdateAsync(user);
+            return update.Succeeded ? Results.Ok(ToAdminUserResponse(user, roles, actor)) : IdentityError(update);
+        });
+
+    private static Task<IResult> DeleteUser(
+        Guid id, HttpContext context,
+        [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db) =>
+        WithAccount(id, context, userManager, db, async (user, _, _, permissions) =>
+        {
+            if (!permissions.CanModerate) return Results.Forbid();
+            var deleted = await userManager.DeleteAsync(user);
+            return deleted.Succeeded ? Results.Ok() : IdentityError(deleted);
+        });
+
+    private static async Task<IResult> WithAccount(
+        Guid id, HttpContext context, UserManager<UserEntity> userManager, IbCraftDbContext db,
+        Func<UserEntity, AccountActor, IList<string>, AccountPermissions, Task<IResult>> operation)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var actor = await AccountActor.Resolve(context.User, userManager);
+        if (actor is null) return Results.Forbid();
+        var user = await userManager.FindByIdAsync(id.ToString());
+        if (user is null) return Results.NotFound();
         var roles = await userManager.GetRolesAsync(user);
-        return Results.Ok(ToAdminUserResponse(user, roles));
-    }
 
-    private static async Task<IResult> UpdateUserPassword(
-        Guid id,
-        [FromBody] AdminUpdatePasswordRequest request,
-        [FromServices] UserManager<UserEntity> userManager)
-    {
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password != request.ConfirmPassword)
+        var result = await operation(user, actor, roles, actor.For(id, roles));
+        if (result is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 })
         {
-            return Results.BadRequest(new { message = "Passwords must match." });
+            await transaction.CommitAsync();
         }
-
-        var user = await userManager.FindByIdAsync(id.ToString());
-
-        if (user is null)
-        {
-            return Results.NotFound();
-        }
-
-        var resetToken = await userManager.GeneratePasswordResetTokenAsync(user);
-        var resetResult = await userManager.ResetPasswordAsync(user, resetToken, request.Password);
-
-        if (!resetResult.Succeeded)
-        {
-            return Results.BadRequest(new { errors = resetResult.Errors.Select(error => error.Description) });
-        }
-
-        return Results.Ok();
-    }
-
-    private static async Task<IResult> ToggleUserBan(
-        Guid id,
-        [FromBody] AdminBanUserRequest request,
-        [FromServices] UserManager<UserEntity> userManager)
-    {
-        var user = await userManager.FindByIdAsync(id.ToString());
-
-        if (user is null)
-        {
-            return Results.NotFound();
-        }
-
-        if (await userManager.IsInRoleAsync(user, AdminRole))
-        {
-            return Results.BadRequest(new { message = "Admin users cannot be banned." });
-        }
-
-        user.LockoutEnabled = true;
-        user.LockoutEnd = request.IsBanned ? DateTimeOffset.MaxValue : null;
-
-        var updateResult = await userManager.UpdateAsync(user);
-        if (!updateResult.Succeeded)
-        {
-            return Results.BadRequest(new { errors = updateResult.Errors.Select(error => error.Description) });
-        }
-
-        var roles = await userManager.GetRolesAsync(user);
-        return Results.Ok(ToAdminUserResponse(user, roles));
-    }
-
-    private static async Task<IResult> DeleteUser(
-        Guid id,
-        [FromServices] UserManager<UserEntity> userManager)
-    {
-        var user = await userManager.FindByIdAsync(id.ToString());
-
-        if (user is null)
-        {
-            return Results.NotFound();
-        }
-
-        if (await userManager.IsInRoleAsync(user, AdminRole))
-        {
-            return Results.BadRequest(new { message = "Admin users cannot be deleted." });
-        }
-
-        var deleteResult = await userManager.DeleteAsync(user);
-        if (!deleteResult.Succeeded)
-        {
-            return Results.BadRequest(new { errors = deleteResult.Errors.Select(error => error.Description) });
-        }
-
-        return Results.Ok();
+        return result;
     }
 
     private static async Task<IResult> GetNotifications(
@@ -397,17 +358,18 @@ public static class AdminEndpoints
         var questions = await db.Questions
             .AsNoTracking()
             .Where(question => question.CreatedAtUtc >= start && question.CreatedAtUtc < end)
+            .Select(question => new { question.CreatedAtUtc, question.Status })
             .ToListAsync();
+        var byDay = questions.ToLookup(question => question.CreatedAtUtc.Day);
 
         var daysInMonth = DateTime.DaysInMonth(selectedYear, selectedMonth);
         var days = Enumerable.Range(1, daysInMonth).Select(day =>
         {
-            var date = new DateTime(selectedYear, selectedMonth, day);
-            var daily = questions.Where(question => question.CreatedAtUtc.Date == date.Date).ToList();
+            var daily = byDay[day];
             return new
             {
                 day,
-                newRequests = daily.Count,
+                newRequests = daily.Count(),
                 approved = daily.Count(question => question.Status == "Approved"),
                 rejected = daily.Count(question => question.Status == "Reject" || question.Status == "Rejected")
             };
@@ -511,26 +473,37 @@ public static class AdminEndpoints
                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
 
-    private static object ToAdminUserResponse(UserEntity user, IList<string> roles)
+    private static object ToAdminUserResponse(UserEntity user, IList<string> roles, AccountActor actor)
     {
         var isBanned = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow;
 
         return new
         {
             id = user.Id,
-            username = user.Nikname ?? user.UserName ?? user.Email ?? "Без ника",
+            username = user.Nikname ?? "Без ника",
+            minecraftUsername = user.Nikname,
             email = user.Email ?? string.Empty,
-            createdAt = user.Created_at,
-            emailVerified = user.EmailConfirmed,
-            role = roles.FirstOrDefault() ?? "User",
+            createdAt = user.Created_at == DateTime.MinValue ? (DateTime?)null : DateTime.SpecifyKind(user.Created_at, DateTimeKind.Utc),
+            role = AccountActor.HighestRole(roles),
+            permissions = actor.For(user.Id, roles),
             roles,
             isBanned
         };
     }
 
-    private record AdminLoginRequest(string Email, string Password);
-    private record AdminUpdateUserRequest(string Nickname, string Email, bool EmailConfirmed, string Role);
-    private record AdminUpdatePasswordRequest(string Password, string ConfirmPassword);
-    private record AdminBanUserRequest(bool IsBanned);
-    private record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl, string? MinecraftVersion = null);
+
+    [method: JsonConstructor]
+    public sealed record AdminLoginRequest(string Email, string Password);
+
+    [method: JsonConstructor]
+    public sealed record AdminUpdateUserRequest(string Nickname, string Email, string? Role = null);
+
+    [method: JsonConstructor]
+    public sealed record AdminUpdatePasswordRequest(string Password, string ConfirmPassword);
+
+    [method: JsonConstructor]
+    public sealed record AdminBanUserRequest(bool IsBanned);
+
+    [method: JsonConstructor]
+    public sealed record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl, string? MinecraftVersion = null);
 }

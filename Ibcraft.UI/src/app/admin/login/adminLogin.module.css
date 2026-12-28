@@ -1,137 +1,69 @@
 .page {
-    min-height: 100svh;
-    margin-top: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background:
-        radial-gradient(circle at 50% 28%, rgba(135, 0, 255, 0.2), transparent 34%),
-        #13061E;
-    color: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 100svh;
+  padding: var(--pad);
 }
-
 .panel {
-    width: min(420px, 100%);
-    padding: 28px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    background: rgba(25, 8, 38, 0.96);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+  composes: surface from "../../../shared/components/adminDashboardComponents/glass.module.css";
+  width: min(100%, 29rem);
+  padding: clamp(18px, 3.8vw, 42px);
 }
-
-.header {
-    margin-bottom: 24px;
-}
-
 .header span {
-    display: block;
-    margin-bottom: 8px;
-    color: #9ee7d0;
-    font-size: 14px;
-    font-weight: 800;
+  font-size: 0.84rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--lavender);
+  font-weight: 650;
 }
-
 .header h1 {
-    margin: 0;
-    font-size: 30px;
-    line-height: 1.1;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  margin-block: 8px 24px;
 }
-
-.form {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.field label {
-    font-size: 14px;
-    font-weight: 800;
-}
-
-.field input {
-    height: 46px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    outline: none;
-    padding: 0 14px;
-    background: #210B34;
-    color: #fff;
-    font-size: 16px;
-}
-
-.field input:focus {
-    border-color: rgba(151, 71, 255, 0.8);
-}
-
-.message {
-    margin: 0;
-    color: #ffb3c1;
-    font-weight: 800;
-}
-
-.button {
-    height: 46px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--buttonscolor);
-    color: #fff;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: 900;
-    transition: background-color .2s ease, opacity .2s ease;
-}
-
-.button:hover {
-    background: var(--buttonhovercolor);
-}
-
-.button:disabled {
-    opacity: .65;
-    cursor: default;
-}
-
+.form,
+.field,
 .oauthBlock {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 18px;
-    padding-top: 18px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
-
+.field {
+  gap: 6px;
+}
+.field input {
+  background: #0d0a2466;
+  border: 1px solid #e6d9ff48;
+  border-radius: 13px;
+  font-size: 1rem;
+  min-height: 46px;
+  padding: 8px 12px;
+}
+.field label,
 .oauthBlock span {
-    color: rgba(255, 255, 255, 0.62);
-    font-size: 14px;
-    font-weight: 800;
+  color: var(--subtle);
+  font-size: 0.92rem;
 }
-
+.button {
+  composes: primary from "../../../shared/components/adminDashboardComponents/glass.module.css";
+}
+.oauthBlock {
+  margin-top: 20px;
+  text-align: center;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
 .oauthButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.07);
-    color: #fff;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 900;
-    transition: background-color .2s ease, transform .2s ease;
+  composes: control from "../../../shared/components/adminDashboardComponents/glass.module.css";
 }
-
-.oauthButton:hover {
-    background: var(--buttonhovercolor);
-    transform: translateY(-1px);
+.telegramWidget:empty {
+  display: none;
 }
-
-.telegramWidget {
-    min-height: 42px;
+.telegramWidget iframe {
+  max-width: 100%;
+}
+.message {
+  color: #ffb6ca;
+  font-size: 0.94rem;
 }

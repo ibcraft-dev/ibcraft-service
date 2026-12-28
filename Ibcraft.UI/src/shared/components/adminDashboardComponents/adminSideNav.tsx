@@ -1,163 +1,155 @@
-"use client"
+"use client";
 
 import { useEffect, useState } from "react";
-import style from "./adminSideNav.module.css";
+import {
+    ArrowUpRight,
+    Bell,
+    ClipboardList,
+    LayoutDashboard,
+    LogOut,
+    Menu,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Settings2,
+    UsersRound,
+} from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { fetchAdminLogout, fetchAdminUnreadNotificationCount } from "@hooks/hookAdmin";
+import Modal from "../Modal";
+import style from "./adminSideNav.module.css";
 
+const routes = [
+    { href: "/admin/home", title: "Обзор", Icon: LayoutDashboard },
+    { href: "/admin/request", title: "Заявки", Icon: ClipboardList },
+    { href: "/admin/user", title: "Пользователи", Icon: UsersRound },
+    { href: "/admin/notifications", title: "Оповещения", Icon: Bell },
+    { href: "/admin/settings", title: "Настройки", Icon: Settings2 },
+];
 
 export default function AdminSideNav() {
-   const [closeBar, setCloseBar] = useState(false);
-   const [unreadNotifications, setUnreadNotifications] = useState(0);
-   const pathname = usePathname();
-   const router = useRouter();
+    const [collapsed, setCollapsed] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [unread, setUnread] = useState(0);
+    const pathname = usePathname();
+    const router = useRouter();
+    const close = () => setOpen(false);
+    useEffect(close, [pathname]);
+    useEffect(() => {
+        setCollapsed(localStorage.getItem("sidebarClosed") === "true");
+        const media = matchMedia("(min-width: 961px)");
+        media.addEventListener("change", close);
+        return () => media.removeEventListener("change", close);
+    }, []);
 
-   useEffect(() => {
-    const savedState = localStorage.getItem('sidebarClosed');
-    if (savedState !== null) {
-        setCloseBar(savedState === "false")
-    }
-   }, [])
-
-   useEffect(() => {
-    localStorage.setItem('sidebarClosed', closeBar.toString());
-   }, [closeBar])
-
-   useEffect(() => {
-        let isMounted = true;
-        const loadUnreadCount = async () => {
+    useEffect(() => {
+        let active = true;
+        const refresh = async () => {
             const response = await fetchAdminUnreadNotificationCount();
-            if (isMounted && response.status === 200 && response.data) {
-                setUnreadNotifications(response.data.count);
-            }
+            if (active && response.status === 200 && response.data) setUnread(response.data.count);
         };
-
-        loadUnreadCount();
-        const interval = window.setInterval(loadUnreadCount, 30000);
-        window.addEventListener("admin-notifications-updated", loadUnreadCount);
+        void refresh();
+        const interval = window.setInterval(refresh, 30000);
+        window.addEventListener("admin-notifications-updated", refresh);
         return () => {
-            isMounted = false;
+            active = false;
             window.clearInterval(interval);
-            window.removeEventListener("admin-notifications-updated", loadUnreadCount);
+            window.removeEventListener("admin-notifications-updated", refresh);
         };
-   }, [])
+    }, []);
 
-   var handleClick = () => {
-         const sidebar = document.getElementById("sidebar");
-         const chevron = document.getElementById("chevron");
-         if (sidebar) {
-              chevron?.classList.toggle(style.active_chevron)
-              setCloseBar(!closeBar);
-         }
-   }
-
-   const handleLogout = async () => {
+    function toggle() {
+        localStorage.setItem("sidebarClosed", String(!collapsed));
+        setCollapsed(!collapsed);
+    }
+    async function logout() {
         await fetchAdminLogout();
         router.replace("/admin/login");
-   }
+    }
 
-   return <>
-        <nav className={`${style.sidebar} ${closeBar ? style.closed: ""}`} id="sidebar">
-            <header className={style.header}>
-                <div className={style.image_text}>
-                    <span className={style.image}>
-                        <img src="/logo_new.jpg" alt="logo" />
-                    </span>
-                    <div className={` ${style.header_text} ${style.text} `}>
-                        <span className={style.name}>IbCraft</span>
-                        <span className={style.profession}> Admin Deshboard</span>
-                    </div>
-                </div>
+    const brand = (
+        <Link onClick={close} className={style.brand} href="/admin/home" aria-label="IB-Craft, обзор">
+            <Image src="/logo_new.jpg" alt="" width={40} height={40} />
+            <span>
+                IB-Craft <small>Управление</small>
+            </span>
+        </Link>
+    );
 
-                <i className={`bx bx-chevron-right ${style.toggle}`} onClick={handleClick} id="chevron"></i>
-            </header>
-
-            <div className={style.menu_bar}>
-                <div className={style.menu}>
-                    <ul className={`${style.nav_links}`}>
-                        <li className={`${style.nav_link} ${pathname === "/admin/home" ? style.active : ""}`}>
-                            <Link href="/admin/home">
-                                <i className={`bx bx-home-alt ${style.icon}`} ></i>
-                                <span className={`${style.text} ${style.nav_text}`}>Главная</span>
-                            </Link>
-                        </li>
-                    </ul>
-                    <ul className={style.nav_links}>
-                        <li className={`${style.nav_link} ${pathname === "/admin/user" ? style.active : ""}`}>
-                            <Link href="/admin/user">
-                                <i className={`bx bx-user ${style.icon}`} ></i>
-                                <span className={`${style.text} ${style.nav_text}`}>Пользователи</span>
-                            </Link>
-                        </li>
-                    </ul>
-                    <ul className={style.nav_links}>
-                        <li className={`${style.nav_link} ${pathname === "/admin/notifications" ? style.active : ""}`}>
-                            <Link href="/admin/notifications">
-                                <i className={`bx bx-bell ${style.icon}`} ></i>
-                                <span className={`${style.text} ${style.nav_text}`}>Оповещение</span>
-                                {unreadNotifications > 0 && <span className={style.notificationDot} aria-label={`Непрочитанных оповещений: ${unreadNotifications}`} />}
-                            </Link>
-                        </li>
-                    </ul>
-                    <ul className={style.nav_links}>
-                        <li className={`${style.nav_link} ${pathname === "/admin/request" ? style.active : ""}`}>
-                            <Link href="/admin/request">
-                                <i className={`bx bx-notepad ${style.icon}`} ></i>
-                                <span className={`${style.text} ${style.nav_text}`}>Заявки на проходку</span>
-                            </Link>
-                        </li>
-                    </ul>
-                    <ul className={`${style.subnav} ${pathname === "/admin/request" ? style.subnav_active : ""}`}>
-                                <li className={style.subitems}>
-                                    <a href="#all" className={style.sublink}>
-                                        <i className={`bx bxs-archive ${style.icon}`}></i>
-                                        <span className={`${style.text} ${style.nav_text}`}>Все заявки</span>
-                                    </a>
-                                </li>
-                                <li className={style.subitems}>
-                                    <a href="#new" className={style.sublink}>
-                                        <i className={`bx bxs-archive ${style.icon}`}></i>
-                                        <span className={`${style.text} ${style.nav_text}`}>Новые заявки</span>
-                                    </a>
-                                </li>
-                                <li className={style.subitems}>
-                                    <a href="#approved" className={style.sublink}>
-                                        <i className={`bx bx-list-check ${style.icon}`} ></i>
-                                        <span className={`${style.text} ${style.nav_text}`}>Одобренные</span>
-                                    </a>
-                                </li>
-                                <li className={style.subitems}>
-                                    <a href="#rejected" className={style.sublink}>
-                                        <i className={`bx bx-user-x ${style.icon}`} ></i>
-                                        <span className={`${style.text} ${style.nav_text}`}>Отклонённые</span>
-                                    </a>
-                                </li>
-                    </ul>
-                    <ul className={style.nav_links}>
-                        <li className={`${style.nav_link} ${pathname === "/admin/settings" ? style.active : ""}`}>
-                            <Link href="/admin/settings">
-                                <i className={`bx bx-cog ${style.icon}`} ></i>
-                                <span className={`${style.text} ${style.nav_text}`}>Настройки</span>
-                            </Link>
-                        </li>
-                    </ul>
-                </div>
-                <div className={style.bottom_content}>
-                    <li className={style.nav_links}>
-                        <button type="button" className={style.logoutButton} onClick={handleLogout}>
-                            <i className={`bx bx-log-out ${style.icon}`} ></i>
-                            <span className={`${style.text} ${style.nav_text}`}>Выйти</span>
-                        </button>
-                    </li>
-                    <li className={style.nav_links}>
-                        <Link href="/">
-                            <i className={`bx bx-home ${style.icon}`} ></i>
-                            <span className={`${style.text} ${style.nav_text}`}>Главная страница</span>
-                        </Link>
-                    </li>
-                </div>
-            </div>
+    const navigation = (
+        <nav aria-label="Администрирование" className={style.nav}>
+            {routes.map(({ href, title, Icon }) => {
+                const count = href === "/admin/notifications" ? unread : 0;
+                return (
+                    <Link
+                        key={href}
+                        href={href}
+                        title={title}
+                        aria-label={title + (count ? ", непрочитанных " + count : "")}
+                        aria-current={pathname === href ? "page" : undefined}
+                        onClick={close}
+                    >
+                        <Icon size={20} />
+                        <span>{title}</span>
+                        {count > 0 && <b>{count > 99 ? "99+" : count}</b>}
+                    </Link>
+                );
+            })}
+            <div className={style.spacer} />
+            <Link href="/" title="На сайт" aria-label="На сайт" onClick={close}>
+                <ArrowUpRight size={20} />
+                <span>На сайт</span>
+            </Link>
+            <button type="button" onClick={logout} title="Выйти" aria-label="Выйти">
+                <LogOut size={20} />
+                <span>Выйти</span>
+            </button>
         </nav>
-   </>
+    );
+
+    return (
+        <>
+            <aside className={style.sidebar} data-collapsed={collapsed}>
+                {brand}
+                {navigation}
+                <button
+                    type="button"
+                    className={style.toggle}
+                    aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
+                    aria-expanded={!collapsed}
+                    onClick={toggle}
+                >
+                    {collapsed ? (
+                        <PanelLeftOpen size={19} />
+                    ) : (
+                        <>
+                            <PanelLeftClose size={19} />
+                            Свернуть
+                        </>
+                    )}
+                </button>
+            </aside>
+            <header className={style.mobile}>
+                <button
+                    type="button"
+                    aria-label="Открыть меню админки"
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    onClick={() => setOpen(true)}
+                >
+                    <Menu size={23} />
+                </button>
+                {brand}
+                <Link href="/admin/notifications" aria-label={"Оповещения, непрочитанных " + unread}>
+                    <Bell size={20} />
+                    {unread > 0 && <b />}
+                </Link>
+            </header>
+            <Modal isOpen={open} onClose={close} label="Меню админки" side="left" className={style.drawer}>
+                {brand}
+                {navigation}
+            </Modal>
+        </>
+    );
 }

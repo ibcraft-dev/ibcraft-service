@@ -1,4 +1,6 @@
-﻿using Ibcraft.DataAccess;
+﻿using Ibcraft.Application.Entity;
+using Microsoft.AspNetCore.Identity;
+using Ibcraft.DataAccess;
 using Ibcraft.Infrastructure;
 using ibcraft.API.Endpoints;
 using Microsoft.AspNetCore.Authentication;
@@ -150,9 +152,22 @@ namespace ibcraft.API.Extensions
             });
 
             
+            services.AddAdminAuthorization();
+        }
+
+        public static void AddAdminAuthorization(this IServiceCollection services)
+        {
             services.AddAuthorization(options =>
             {
-                options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin", "Moderator"));
+                options.AddPolicy("AdminOnly", policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireRole(AdminEndpoints.AdminRole, AdminEndpoints.ModeratorRole)
+                    .RequireAssertion(async context =>
+                    {
+                        if (context.Resource is not HttpContext http) return false;
+                        var users = http.RequestServices.GetRequiredService<UserManager<UserEntity>>();
+                        return await AccountActor.Resolve(context.User, users) != null;
+                    }));
             });
         }
     }

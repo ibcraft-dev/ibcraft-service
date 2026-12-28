@@ -1,5 +1,6 @@
 import axios from "axios";
 import api from "../api/api";
+import type { AdminStats } from "../lib/requestStats";
 
 type AdminUser = {
     id: string;
@@ -12,8 +13,9 @@ type AdminManagedUser = {
     id: string;
     username: string;
     email: string;
-    createdAt: string;
-    emailVerified: boolean;
+    createdAt: string | null;
+    minecraftUsername: string | null;
+    permissions: { canEdit: boolean; canChangeRole: boolean; canModerate: boolean };
     role: string;
     roles: string[];
     isBanned: boolean;
@@ -22,8 +24,7 @@ type AdminManagedUser = {
 type AdminUpdateUserPayload = {
     nickname: string;
     email: string;
-    emailConfirmed: boolean;
-    role: string;
+    role?: string;
 };
 
 type AdminNotification = {
@@ -34,13 +35,6 @@ type AdminNotification = {
     link?: string | null;
     createdAt: string;
     isRead: boolean;
-};
-
-type AdminStats = {
-    year: number;
-    month: number;
-    days: Array<{ day: number; newRequests: number; approved: number; rejected: number }>;
-    totals: { newRequests: number; approved: number; rejected: number; pending: number };
 };
 
 type SocialSettings = {

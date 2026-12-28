@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import style from './statusblock.module.css'
 import { useStatus } from '@hooks/useStatus'
 
@@ -15,12 +16,12 @@ export default function StatusBlock({userId}: StatusUser) {
                     <>
                         <div className={style.status_header}>
                             <span className={style.status_icon}>
-                                <img width="48" height="48" src="https://img.icons8.com/fluency/48/info-squared.png" alt="info-squared"/>
+                                <Info size={40} aria-hidden="true" />
                             </span>
                             <h1 className={style.context_status}>Статус заявки</h1>
                         </div>
                         <div className={style.info_status}>
-                            <p className={style.status_text}>Не подана, чтобы её подать нажмите "Подать на получение проходки"</p>
+                            <p className={style.status_text}>Чтобы отправить заявку, нажмите «Подать на получение проходки».</p>
                         </div>
                     </>
                 );
@@ -111,4 +112,3 @@ export default function StatusBlock({userId}: StatusUser) {
         </>
     )
 }
-

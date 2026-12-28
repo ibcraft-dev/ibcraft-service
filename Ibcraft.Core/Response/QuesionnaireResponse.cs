@@ -15,6 +15,9 @@ namespace ibcraftservice.Core.Quesionnaire
             [Required] int AdequacyLevel,
             [Required] string Discription,
             [Required] string Status
-        );
+        )
+        {
+            public string? MinecraftUsername { get; init; }
+        }
 
 }

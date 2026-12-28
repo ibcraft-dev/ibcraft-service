@@ -1,155 +1,366 @@
 .page {
-  --purple: #a855f7;
-  --pink: #f27adf;
-  --ink: #120b20;
-  min-height: 100vh;
-  margin-top: 0;
+  --section: clamp(42px, 5.25vw, 100px);
+}
+.hero {
+  padding-block: clamp(32px, 5.4vw, 112px) var(--section);
+}
+.heroGrid,
+.aboutPanel,
+.faqSection :global(.faqLayout) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(20px, 4vw, 86px);
+}
+.kicker,
+.cardEyebrow {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.heroCopy h1 {
+  font-size: clamp(2rem, 4.35vw, 5.7rem);
+  line-height: 1.07;
+  margin-block: 16px 22px;
+  letter-spacing: -0.043em;
+}
+.heroCopy h1 span {
+  color: #d39afa;
+  background: linear-gradient(115deg, #fac7f4, #b386ff);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.heroLead,
+.sectionHeading > p:last-child,
+.aboutCopy > p:not(.kicker),
+.faqIntro > p:not(.kicker),
+.ctaCard > div > p:last-child {
+  color: var(--muted);
+  max-width: 60ch;
+  font-size: clamp(1rem, 1vw + 0.3rem, 1.28rem);
+  line-height: 1.62;
+}
+.serverAddress,
+.heroActions,
+.copyButton,
+.primaryButton,
+.secondaryButton,
+.outlineButton,
+.ctaButton,
+.textLink,
+.aboutLinks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.serverAddress {
+  margin-block: 24px 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.serverAddress strong {
+  color: white;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.statusDot {
+  width: 8px;
+  height: 8px;
+  background: #67e7cb;
+  box-shadow: 0 0 16px #68ffd278;
+  border-radius: 50%;
+}
+.copyButton,
+.primaryButton,
+.secondaryButton,
+.ctaButton,
+.outlineButton {
+  justify-content: center;
+  padding: 12px clamp(14px, 1.2vw, 24px);
+  min-height: 50px;
+  border-radius: 15px;
+  line-height: 1.3;
+  font-weight: 600;
+  background: #ffffff09;
+  border: 1px solid #f1e4ff36;
+  font-size: clamp(0.93rem, 0.85rem + 0.16vw, 1.1rem);
+}
+.primaryButton,
+.ctaButton {
+  background: var(--primary);
+  box-shadow:
+    inset 0 1px 0 #ffffff35,
+    0 6px 24px #611baf30;
+}
+.heroActions > :hover,
+.outlineButton:hover,
+.ctaButton:hover {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 50px #ffffff12;
+}
+.heroVisual {
   position: relative;
+  display: grid;
+  place-items: center;
   isolation: isolate;
-  overflow: hidden;
-  background: transparent;
 }
-
-.hero { position: relative; padding: 82px 0 0; }
-.hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 620px; pointer-events: none; background: linear-gradient(105deg, rgba(10, 5, 18, .2), transparent 65%); }
-.heroGrid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(560px, .9fr); align-items: center; gap: 42px; min-height: 535px; }
-.heroCopy { position: relative; z-index: 1; max-width: 700px; padding: 48px 0 58px; }
-.kicker { color: #d6a5ff; font-size: 12px; font-weight: 700; letter-spacing: .2em; line-height: 1.5; }
-.hero h1 { max-width: 680px; margin: 20px 0 24px; color: #fff; font-size: clamp(42px, 5vw, 78px); font-weight: 700; letter-spacing: -.055em; line-height: .98; }
-.hero h1 span { color: transparent; background: linear-gradient(120deg, #f3a5e8 0%, #a870ff 34%, #f8b2ea 54%, #8a58ff 80%, #f3a5e8 100%); background-size: 300% 300%; background-clip: text; -webkit-background-clip: text; animation: heroTextGradient 8s ease-in-out infinite; }
-@keyframes heroTextGradient { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-.heroLead { max-width: 550px; color: #c9bed2; font-size: 19px; line-height: 1.6; }
-.heroActions { display: flex; flex-wrap: wrap; gap: 13px; margin-top: 34px; }
-.copyButton, .primaryButton, .secondaryButton, .outlineButton, .ctaButton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 999px; color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
-.copyButton { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.07); }
-.copyButton:hover, .outlineButton:hover { border-color: rgba(242,122,223,.75); background: rgba(242,122,223,.1); transform: translateY(-2px); }
-.copyIcon { font-size: 21px; line-height: 1; }
-.primaryButton, .ctaButton { border: 1px solid rgba(255,255,255,.15); background: linear-gradient(110deg, #a148e9, #7136d8); box-shadow: 0 10px 24px rgba(122, 49, 194, .28); }
-.primaryButton:hover, .ctaButton:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(157, 74, 232, .4); }
-.serverAddress { display: flex; align-items: center; gap: 10px; margin-top: 29px; color: #8f829c; font-size: 13px; }
-.serverAddress strong { color: #f6edf9; font-size: 15px; letter-spacing: .04em; }
-.statusDot { width: 8px; height: 8px; border-radius: 50%; background: #64e6ac; box-shadow: 0 0 14px #64e6ac; }
-.heroVisual { position: relative; display: grid; grid-template-columns: minmax(250px, 1fr) 180px; align-items: center; gap: 12px; min-height: 570px; }
-.visualGlow { position: absolute; right: 2%; bottom: 8%; width: min(94%, 490px); height: 380px; border-radius: 50%; background: radial-gradient(ellipse, rgba(143, 71, 223, .42), rgba(96, 38, 163, .12) 48%, transparent 72%); filter: blur(7px); }
-.heroActionPanel { position: relative; z-index: 3; width: min(100%, 320px); justify-self: end; }
-.actionEyebrow { margin-bottom: 18px; color: #d6a5ff; font-size: 11px; font-weight: 700; letter-spacing: .16em; }
-.heroActions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
-.heroActions > a, .heroActions > button { width: 100%; box-sizing: border-box; min-height: 59px; }
-.heroActions .copyButton { justify-content: center; }
-.heroCharacter { position: relative; z-index: 2; align-self: end; justify-self: center; width: 180px; height: auto; max-height: 380px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 22px 22px rgba(3, 0, 10, .5)); animation: characterFloat 6s ease-in-out infinite; }
-@keyframes characterFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-.visualOrb { position: absolute; z-index: 0; border: 1px solid rgba(238, 170, 255, .25); border-radius: 50%; transform: rotate(-24deg); }
-.orbOne { width: 330px; height: 330px; right: 7%; bottom: 16%; border-left-color: transparent; }
-.orbTwo { width: 430px; height: 430px; right: -3%; bottom: 7%; border-top-color: transparent; border-right-color: rgba(177, 115, 255, .2); }
-.visualLabel { position: absolute; z-index: 2; right: 1%; top: 24%; padding: 12px 16px; border: 1px solid rgba(255,255,255,.16); border-radius: 12px; color: #a99bb8; background: rgba(27, 14, 43, .76); font-size: 10px; letter-spacing: .2em; line-height: 1.5; text-align: center; backdrop-filter: blur(12px); transform: rotate(7deg); }
-.visualLabel b { color: #f6c2ee; font-size: 15px; letter-spacing: .08em; }
-.secondaryButton { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); }
-.secondaryButton:hover { border-color: rgba(242,122,223,.75); background: rgba(242,122,223,.1); transform: translateY(-2px); }
-.heroActions img { width: 22px; height: 22px; object-fit: contain; }
-.featuresSection, .aboutSection, .faqSection { padding-top: 120px; }
-.revealSection { opacity: 0; transform: translateY(48px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
-.revealSection.revealVisible { opacity: 1; transform: translateY(0); }
-.revealVisible .featureCard { animation: cardReveal .7s ease both; }
-.revealVisible .featureCard:nth-child(2) { animation-delay: .08s; }
-.revealVisible .featureCard:nth-child(3) { animation-delay: .16s; }
-@keyframes cardReveal { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
-.sectionHeading { max-width: 670px; }
-.sectionHeading h2, .aboutCopy h2, .faqIntro h2 { margin: 13px 0 15px; color: #fff; font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -.045em; line-height: 1.05; }
-.sectionHeading > p:last-child, .faqIntro > p:last-of-type { color: #a99db2; font-size: 17px; line-height: 1.6; }
-.featureGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 46px; }
-.featureCard { position: relative; min-height: 282px; padding: 28px; border: 1px solid rgba(255,255,255,.09); border-radius: 20px; background: linear-gradient(145deg, rgba(49, 24, 69, .65), rgba(28, 15, 43, .58)); box-shadow: inset 0 1px rgba(255,255,255,.03); }
-.featureCard:hover { border-color: rgba(187, 105, 255, .4); transform: translateY(-3px); transition: transform .25s ease, border-color .25s ease; }
-.featureIcon { display: flex; align-items: center; justify-content: center; width: 62px; height: 62px; margin-bottom: 30px; border: 1px solid rgba(238, 156, 255, .2); border-radius: 16px; background: linear-gradient(145deg, rgba(175, 74, 234, .28), rgba(86, 38, 153, .15)); }
-.featureIcon img { object-fit: contain; }
-.cardEyebrow { color: #bd8be0; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-.featureCard h3 { margin: 9px 0 12px; color: #fff; font-size: 22px; letter-spacing: -.02em; }
-.featureCard > p:last-child { color: #a99db2; font-size: 15px; line-height: 1.55; }
-.featureList { list-style: disc; margin: 0; padding: 0 0 0 18px; color: #a99db2; font-size: 14px; line-height: 1.45; }
-.featureList li { margin-bottom: 5px; }
-.aboutPanel { position: relative; display: flex; align-items: center; justify-content: center; min-height: 430px; padding: 60px 150px; border: 1px solid rgba(255,255,255,.1); border-radius: 28px; background: radial-gradient(circle at 50% 45%, rgba(123, 53, 186, .28), transparent 35%), linear-gradient(115deg, rgba(43, 21, 61, .8), rgba(25, 12, 38, .68)); overflow: hidden; }
-.aboutCopy { position: relative; z-index: 2; max-width: 620px; text-align: center; }
-.aboutCopy > p:not(.kicker) { color: #b7aabd; font-size: 17px; line-height: 1.65; }
-.aboutLinks { display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; margin-top: 28px; }
-.textLink { color: #e7b6e4; font-size: 14px; font-weight: 700; text-decoration: none; }
-.textLink span { margin-left: 5px; }
-.textLink:hover { color: #fff; }
-.characters { position: absolute; inset: 0; min-height: 0; pointer-events: none; }
-.characters::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 420px; height: 160px; border-radius: 50%; background: rgba(168, 85, 247, .28); filter: blur(35px); transform: translateX(-50%); }
-.characters img { position: absolute; z-index: 1; bottom: -62px; width: 260px; height: auto; max-height: 475px; opacity: 0; filter: drop-shadow(0 18px 18px rgba(0,0,0,.4)); transition: opacity .75s ease, transform .85s cubic-bezier(.2,.7,.2,1); }
-.ownerSkin { right: 2%; }
-.moderatorSkin { left: 2%; transform: translateX(-90px) scale(.88); transform-origin: bottom; }
-.ownerSkin { transform: translateX(90px); }
-.revealVisible .characters img { opacity: 1; }
-.revealVisible .moderatorSkin { transform: translateX(0) scale(.88); }
-.revealVisible .ownerSkin { transform: translateX(0); }
-.faqLayout { display: grid; grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
-.faqIntro { max-width: 320px; }
-.faqIntro > p:last-of-type { margin-bottom: 28px; font-size: 15px; }
-.outlineButton { min-height: 44px; padding: 0 18px; border: 1px solid rgba(255,255,255,.2); background: transparent; font-size: 13px; }
-.questions { min-width: 0; margin-top: 12px; }
-.question { margin-bottom: 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: linear-gradient(115deg, rgba(48, 25, 68, .55), rgba(29, 15, 44, .42)); overflow: hidden; }
-.question summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; color: #f7f0f8; font-size: 16px; font-weight: 700; line-height: 1.35; cursor: pointer; list-style: none; }
-.question summary, .question p { padding-left: 16px; padding-right: 16px; box-sizing: border-box; }
-.question summary span { min-width: 0; flex: 1; overflow-wrap: break-word; }
-.question summary::-webkit-details-marker { display: none; }
-.question summary b { flex: 0 0 auto; color: #cf91ee; font-size: 25px; font-weight: 300; transition: transform .2s ease; }
-.question[open] summary b { transform: rotate(45deg); }
-.question p { width: 100%; padding-bottom: 14px; color: #a99db2; font-size: 15px; line-height: 1.5; text-align: left; overflow-wrap: break-word; }
-.question[open] p { animation: answerReveal .35s ease both; }
-@keyframes answerReveal { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-.finalCta { padding-top: clamp(42px, 5vw, 64px); padding-bottom: clamp(32px, 4vw, 48px); }
-.ctaCard { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: clamp(20px, 3vw, 44px); padding: clamp(22px, 2.5vw, 36px) clamp(20px, 3vw, 44px); border: 1px solid rgba(242, 122, 223, .24); border-radius: 22px; background: linear-gradient(105deg, rgba(87, 36, 112, .4), rgba(39, 19, 62, .72)); }
-.ctaCard > div { min-width: 0; }
-.ctaCard .kicker { letter-spacing: .13em; }
-.ctaCard h2 { margin: 10px 0 8px; color: #fff; font-size: clamp(24px, 2.2vw, 38px); font-weight: 700; letter-spacing: -.02em; line-height: 1.16; text-wrap: balance; overflow-wrap: break-word; }
-.ctaCard p:last-child { color: #b9aabe; font-size: 15px; line-height: 1.5; }
-.ctaButton { justify-self: end; min-width: 180px; box-sizing: border-box; }
-
-@media (max-width: 900px) {
-  .hero { padding-top: 48px; }
-  .heroGrid { grid-template-columns: 1fr; min-height: auto; gap: 0; }
-  .heroCopy { padding: 30px 0 10px; }
-  .heroVisual { grid-template-columns: minmax(0, 1fr) 145px; min-height: 430px; margin-top: -12px; }
-  .heroActionPanel { justify-self: start; width: min(100%, 340px); }
-  .heroCharacter { width: 145px; max-height: 330px; }
-  .visualLabel { right: 14%; top: 13%; }
-  .featureGrid { grid-template-columns: 1fr; }
-  .featureCard { min-height: auto; }
-  .aboutPanel { padding: 42px 90px; }
-  .characters img { width: 180px; bottom: -34px; }
-  .faqLayout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .faqIntro { max-width: 600px; }
-  .ctaCard { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .ctaButton { justify-self: start; }
+.heroCharacter {
+  width: auto;
+  height: clamp(330px, 32vw, 640px);
+  transform: rotate(6deg);
+  filter: drop-shadow(0 18px 26px #0f042888);
 }
-
-@media (max-width: 600px) {
-  .hero h1 { font-size: clamp(39px, 12vw, 58px); }
-  .heroLead { font-size: 16px; }
-  .heroActions { flex-direction: column; align-items: stretch; }
-  .copyButton, .primaryButton { width: 100%; }
-  .serverAddress { flex-wrap: wrap; }
-  .featuresSection, .aboutSection, .faqSection { padding-top: 80px; }
-  .finalCta { padding-top: 32px; padding-bottom: 28px; }
-  .aboutPanel { min-height: 390px; padding: 32px 24px; border-radius: 20px; }
-  .aboutCopy h2, .faqIntro h2, .sectionHeading h2 { font-size: 36px; }
-  .characters img { width: 132px; bottom: -22px; }
-  .moderatorSkin { left: -4%; }
-  .ownerSkin { right: -4%; }
-  .questions { margin-top: 0; }
-  .question summary, .question p { padding-left: 12px; padding-right: 12px; }
-  .ctaCard { padding: 22px 18px; }
-  .ctaButton { width: 100%; min-width: 0; }
+.visualGlow,
+.visualOrb {
+  position: absolute;
+  width: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  z-index: -1;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .revealSection { opacity: 1; transform: none; transition: none; }
-  .characters img { opacity: 1; }
-  .moderatorSkin { transform: scale(.88); }
-  .ownerSkin { transform: none; }
-  .featureCard { animation: none; }
-  .heroCharacter { animation: none; }
-  .hero h1 span { animation: none; }
-  .question[open] p { animation: none; }
-  .copyButton, .primaryButton, .secondaryButton, .outlineButton, .ctaButton { transition: none; }
+.visualGlow {
+  background: radial-gradient(closest-side, #a452e480, transparent);
+}
+.orbOne {
+  border: 1px solid #dcacff38;
+  background: linear-gradient(150deg, #edd7ff0a, transparent);
+}
+.orbTwo {
+  width: 72%;
+  border: 1px dashed #c384fe42;
+}
+.visualLabel {
+  position: absolute;
+  right: 3%;
+  top: 12%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  padding: 12px 18px;
+  background: #241435ed;
+  border: 1px solid #edcfff42;
+  border-radius: 15px;
+  transform: rotate(6deg);
+  max-width: 48%;
+}
+.visualLabel b {
+  font-size: 1.1rem;
+  color: #fff;
+  letter-spacing: normal;
+}
+.featuresSection,
+.aboutSection,
+.faqSection,
+.finalCta {
+  padding-block: calc(var(--section) * 0.55);
+}
+.finalCta {
+  padding-bottom: var(--section);
+}
+.page h2 {
+  margin-block: 10px 16px;
+  font-size: clamp(1.7rem, 2.4vw + 0.5rem, 3.8rem);
+}
+.featureGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  gap: var(--space);
+  margin-top: calc(1.5 * var(--space));
+}
+.featureCard,
+.aboutPanel,
+.ctaCard,
+.question {
+  border-radius: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: clamp(20px, 2.1vw, 42px);
+  min-width: 0;
+}
+.featureIcon {
+  margin-bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  background: #b384ff1a;
+  border-radius: 18px;
+}
+.featureCard h3 {
+  margin-block: 8px 14px;
+}
+.featureCard p:last-child,
+.featureList,
+.question p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.featureList {
+  padding-left: 18px;
+  list-style: disc;
+}
+.featureList li::marker {
+  color: var(--accent);
+}
+.aboutPanel,
+.ctaCard {
+  background: radial-gradient(ellipse at 86% 60%, #713aab6b, transparent 58%), var(--panel);
+  padding: clamp(20px, 4vw, 70px);
+}
+.characters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6%;
+}
+.characters img {
+  width: auto;
+  max-width: 45%;
+  height: clamp(160px, 17vw, 325px);
+  object-fit: contain;
+}
+.characters .moderatorSkin {
+  height: clamp(145px, 15vw, 280px);
+}
+.aboutLinks,
+.outlineButton {
+  margin-top: 22px;
+}
+.textLink {
+  color: #e2bbff;
+  min-height: 44px;
+  padding-right: 10px;
+  font-weight: 600;
+}
+.textLink:hover {
+  color: white;
+  text-decoration: underline;
+}
+.faqSection :global(.faqLayout) {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr);
+  align-items: start;
+}
+.questions {
+  display: grid;
+  gap: 10px;
+}
+.question {
+  padding: 0 20px;
+  border-radius: 18px;
+}
+.question summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding-block: 15px;
+  font-weight: 600;
+}
+.question summary b {
+  flex: none;
+  width: 1.5rem;
+  text-align: center;
+  margin-right: 4px;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--accent);
+}
+.question summary b::after {
+  content: "+";
+}
+.question[open] summary b::after {
+  content: "×";
+}
+.question p {
+  padding-bottom: 18px;
+}
+.outlineButton {
+  width: fit-content;
+}
+.ctaCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+}
+.ctaButton {
+  flex-shrink: 0;
+}
+@media (max-width: 1050px) {
+  .featureGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .featureCard:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .heroGrid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .heroGrid,
+  .aboutPanel,
+  .faqSection :global(.faqLayout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heroCopy h1 {
+    font-size: clamp(1.88rem, 7.85vw, 3.4rem);
+    margin-block: 10px 14px;
+  }
+  .heroVisual {
+    margin-top: 8px;
+  }
+  .heroCharacter {
+    height: clamp(240px, 65vw, 350px);
+  }
+  .visualOrb,
+  .visualGlow {
+    width: min(85%, 350px);
+  }
+  .orbTwo {
+    width: min(70%, 275px);
+  }
+  .visualLabel {
+    right: 4%;
+    top: 10%;
+    padding: 8px 12px;
+  }
+  .heroActions > * {
+    flex: 1 1 11rem;
+  }
+  .heroActions .primaryButton {
+    order: -1;
+  }
+  .ctaCard {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .question {
+    padding-inline: 15px;
+  }
+}
+@media (max-width: 540px) {
+  .featureGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .featureCard {
+    border-radius: 18px;
+  }
+  .heroActions > * {
+    flex-basis: 100%;
+  }
+  .serverAddress {
+    margin-top: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .heroCopy h1 span {
+    -webkit-text-fill-color: currentColor;
+  }
 }

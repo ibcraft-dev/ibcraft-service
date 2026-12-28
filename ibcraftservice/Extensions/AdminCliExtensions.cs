@@ -51,9 +51,7 @@ public static class AdminCliExtensions
             {
                 Nikname = nickname,
                 UserName = email,
-                Email = email,
-                EmailConfirmed = true,
-                Created_at = DateTime.UtcNow
+                Email = email
             };
 
             var createResult = await userManager.CreateAsync(user, password);

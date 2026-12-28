@@ -147,8 +147,7 @@ namespace Ibcraft.Application.Service
                     {
                         Nikname = null,
                         UserName = userName,
-                        Email = normalizedEmail,
-                        EmailConfirmed = true
+                        Email = normalizedEmail
                     };
 
                     if (!string.IsNullOrWhiteSpace(avatarUrl))

@@ -1,0 +1,129 @@
+/* A single set of optical layers for the navigation, data panels and controls. */
+.surface {
+  background: linear-gradient(135deg, #ffffff0c, transparent 58%), #251c39;
+  border: 1px solid #e6deff32;
+  border-top-color: #f6eeff57;
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 1px 0 #ffffff0e,
+    inset 0 -2px 6px #aba4ff06,
+    0 12px 32px #08041d20;
+}
+.lens {
+  isolation: isolate;
+  position: relative;
+  background: linear-gradient(125deg, #584277, #332957);
+  border-radius: var(--radius);
+  box-shadow:
+    0 6px 26px #07021d42,
+    inset 0 1px 3px #ffffff38,
+    inset 0 -3px 6px #bc83ff21;
+}
+.lens::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #fff8, transparent 36%, #ffffff18 68%, #9ee8ff6b);
+  padding: 1px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.control {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  background: #ffffff0b;
+  border: 1px solid #ece1ff2e;
+  color: #f6f1ff;
+  font-size: 0.94rem;
+  font-weight: 550;
+  line-height: 1.35;
+  padding: 9px 14px;
+}
+.control:hover:not(:disabled) {
+  background-color: #ffffff20;
+  border-color: #f9f1ff55;
+}
+.primary {
+  composes: control;
+  background: linear-gradient(130deg, #8250d6, #6034af);
+  box-shadow:
+    inset 0 1px 0 #ead9ff36,
+    0 6px 18px #24144944;
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.13);
+}
+.field {
+  background: #0e092673;
+  border: 1px solid #e6d9ff48;
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 10px 13px;
+  width: 100%;
+  max-width: 100%;
+  font-size: 1rem;
+}
+.field:focus {
+  border-color: #d7adff;
+}
+.kicker {
+  color: #c9b0ff;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .surface {
+    background: linear-gradient(135deg, #f9f6ff0b, #c3c0ff04 50%, #b687ff0b), #201936ad;
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(18px) saturate(135%);
+  }
+  .lens {
+    background:
+      radial-gradient(ellipse at 30% 0, #eaddff24, transparent 60%), linear-gradient(130deg, #c8a9ff16, #8176de12),
+      #1d173aa6;
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
+}
+/* Limit displacement to the top reflection, keeping labels and figures sharp. */
+@supports (backdrop-filter: blur(1px)) and (filter: url("#ib-glass-rim")) {
+  .lens::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: 2px 8px auto;
+    height: 18px;
+    border-radius: inherit;
+    background: radial-gradient(ellipse 80% 80% at 30% 0, #f6ebff42, transparent 75%);
+    filter: url("#ib-glass-rim");
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .surface,
+  .lens {
+    background: #241c39;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lens::before,
+  .lens::after {
+    display: none;
+  }
+}

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, Bell, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Search, UserPlus } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Inbox, Search, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import style from "./Notifcations.module.css";
+import style from "./adminNav.module.css";
+import Pagination from "./Pagination";
 import {
     AdminNotification,
     fetchAdminNotifications,
@@ -26,17 +27,23 @@ export default function Notifications() {
     const [pageSize, setPageSize] = useState(10);
     const [isLoading, setIsLoading] = useState(true);
 
+    const [error, setError] = useState("");
+    const [retry, setRetry] = useState(0);
     useEffect(() => {
+        setIsLoading(true);
+        setError("");
         const loadNotifications = async () => {
             const response = await fetchAdminNotifications();
             if (response.status === 200 && response.data) {
                 setNotifications(response.data);
+            } else {
+                setError("Не удалось загрузить оповещения.");
             }
             setIsLoading(false);
         };
 
         loadNotifications();
-    }, []);
+    }, [retry]);
 
     const filteredNotifications = useMemo(() => {
         const normalizedSearch = search.trim().toLowerCase();
@@ -46,28 +53,28 @@ export default function Notifications() {
         }
 
         return notifications.filter((notification) =>
-            `${notification.title} ${notification.message}`.toLowerCase().includes(normalizedSearch)
+            `${notification.title} ${notification.message}`.toLowerCase().includes(normalizedSearch),
         );
     }, [notifications, search]);
 
-    const unreadCount = notifications.filter((notification) => notification.unread).length;
-    const pageCount = Math.max(1, Math.ceil(filteredNotifications.length / pageSize));
+    const unreadCount = notifications.filter((notification) => !notification.isRead).length;
     const visibleNotifications = filteredNotifications.slice((page - 1) * pageSize, page * pageSize);
-    const firstVisible = filteredNotifications.length ? (page - 1) * pageSize + 1 : 0;
-    const lastVisible = Math.min(page * pageSize, filteredNotifications.length);
 
     const handleClear = async () => {
-        await markAllAdminNotificationsRead();
+        const result = await markAllAdminNotificationsRead();
+        if (result.status < 200 || result.status >= 300)
+            return setError("Не удалось отметить оповещения прочитанными.");
         setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
         window.dispatchEvent(new Event("admin-notifications-updated"));
     };
 
     const handleNotificationClick = async (notification: AdminNotification) => {
         if (!notification.isRead) {
-            await markAdminNotificationRead(notification.id);
-            setNotifications((current) => current.map((item) =>
-                item.id === notification.id ? { ...item, isRead: true } : item
-            ));
+            const result = await markAdminNotificationRead(notification.id);
+            if (result.status < 200 || result.status >= 300) return setError("Не удалось прочитать оповещение.");
+            setNotifications((current) =>
+                current.map((item) => (item.id === notification.id ? { ...item, isRead: true } : item)),
+            );
             window.dispatchEvent(new Event("admin-notifications-updated"));
         }
     };
@@ -78,15 +85,15 @@ export default function Notifications() {
     };
 
     return (
-        <section className={style.notificationsPage}>
-            <header className={style.notificationsHeader}>
+        <section className={style.page}>
+            <header className={style.header}>
                 <div>
                     <span className={style.kicker}>Админ-панель</span>
                     <h1>Оповещения</h1>
-                <p>События по заявкам, пользователям и системным действиям.</p>
+                    <p>События по заявкам, пользователям и системным действиям.</p>
                 </div>
 
-                <div className={style.notificationsStats}>
+                <div className={style.stats}>
                     <div>
                         <strong>{notifications.length}</strong>
                         <span>всего</span>
@@ -98,84 +105,75 @@ export default function Notifications() {
                 </div>
             </header>
 
-            <div className={style.notificationsToolbar}>
+            <div className={style.toolbar}>
                 <label className={style.searchBox}>
                     <Search size={19} />
                     <input
                         value={search}
                         onChange={(event) => handleSearch(event.target.value)}
                         placeholder="Поиск по уведомлениям"
+                        aria-label="Поиск оповещений"
                         type="search"
                     />
                 </label>
 
-                <button className={style.clearButton} type="button" onClick={handleClear} disabled={!unreadCount}>
+                <button className={style.action} type="button" onClick={handleClear} disabled={!unreadCount}>
                     Отметить всё прочитанным
                 </button>
             </div>
 
-            <div className={style.notificationsList}>
+            <div className={style.list}>
+                {error && (
+                    <div role="alert" className={style.emptyState}>
+                        {error}
+                        <button className={style.action} type="button" onClick={() => setRetry((n) => n + 1)}>
+                            Повторить
+                        </button>
+                    </div>
+                )}
                 {visibleNotifications.map((notification) => (
-                    <Link href={notification.link || "/admin/notifications"} className={style.notificationRow} key={notification.id} onClick={() => handleNotificationClick(notification)}>
+                    <Link
+                        href={notification.link || "/admin/notifications"}
+                        className={style.notificationRow}
+                        key={notification.id}
+                        onClick={() => handleNotificationClick(notification)}
+                    >
                         <span className={`${style.iconBadge} ${!notification.isRead ? style.unreadIcon : ""}`}>
                             {getIcon(notification.type)}
                         </span>
-                        <span className={style.notificationText}>
+                        <span className={style.text}>
                             <span>
                                 {notification.title}
                                 {!notification.isRead && <em>Новое</em>}
                             </span>
                             <small>{notification.message}</small>
                         </span>
-                        <span className={style.notificationMeta}>{new Date(notification.createdAt).toLocaleString("ru-RU")}</span>
+                        <span className={style.notificationMeta}>
+                            {new Date(notification.createdAt).toLocaleString("ru-RU")}
+                        </span>
                     </Link>
                 ))}
 
-                {!filteredNotifications.length && !isLoading && (
+                {!error && !filteredNotifications.length && !isLoading && (
                     <div className={style.emptyState}>
                         <Inbox size={34} />
                         <p>Оповещений пока нет.</p>
                     </div>
                 )}
 
-                {isLoading && <div className={style.emptyState}><p>Загрузка оповещений...</p></div>}
-
-                {!!filteredNotifications.length && (
-                    <footer className={style.notificationsFooter}>
-                        <span>
-                            {firstVisible}-{lastVisible} из {filteredNotifications.length}
-                        </span>
-
-                        <label className={style.pageSizeSelect}>
-                            На странице
-                            <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}>
-                                <option value={10}>10</option>
-                                <option value={20}>20</option>
-                                <option value={30}>30</option>
-                            </select>
-                        </label>
-
-                        <div className={style.paginationControls}>
-                            <button
-                                type="button"
-                                onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
-                                disabled={page === 1}
-                                aria-label="Предыдущая страница"
-                            >
-                                <ChevronLeft size={18} />
-                            </button>
-                            <strong>{page} из {pageCount}</strong>
-                            <button
-                                type="button"
-                                onClick={() => setPage((currentPage) => Math.min(pageCount, currentPage + 1))}
-                                disabled={page === pageCount}
-                                aria-label="Следующая страница"
-                            >
-                                <ChevronRight size={18} />
-                            </button>
-                        </div>
-                    </footer>
+                {isLoading && (
+                    <div className={style.emptyState}>
+                        <p>Загрузка оповещений...</p>
+                    </div>
                 )}
+
+                <Pagination
+                    count={filteredNotifications.length}
+                    page={page}
+                    pageSize={pageSize}
+                    setPage={setPage}
+                    setPageSize={setPageSize}
+                />
             </div>
         </section>
     );

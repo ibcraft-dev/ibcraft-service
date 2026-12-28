@@ -4,12 +4,27 @@ import { ChangeEvent, FormEvent, ReactNode, useEffect, useMemo, useState } from 
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, Clock3, Crown, LogOut, PenLine, ShieldAlert, UserRound, XCircle } from "lucide-react";
+import {
+    Camera,
+    CheckCircle2,
+    Clock3,
+    Crown,
+    LogOut,
+    PenLine,
+    ShieldAlert,
+    UserRound,
+    XCircle,
+} from "lucide-react";
 
-import BubbleControler from "@components/EffectComponents/BubbleControler";
 import Loader from "@components/Loader";
 import Modal from "@components/Modal";
-import { fetchLogout, fetchUpdateNikname, fetchUpdateUserAvatar, fetchUser, needsMinecraftNickname } from "@hooks/hookUser";
+import {
+    fetchLogout,
+    fetchUpdateNikname,
+    fetchUpdateUserAvatar,
+    fetchUser,
+    needsMinecraftNickname,
+} from "@hooks/hookUser";
 import { User } from "@hooks/IUser";
 import { useStatus } from "@hooks/useStatus";
 import icouser from "@static/GkSrQGFXUAA0Ar_.png";
@@ -42,6 +57,7 @@ function getProfileStatus(status: string | null): ProfileStatus {
                 icon: <Clock3 size={28} />,
                 canApply: false,
             };
+        case "Rejected":
         case "Reject":
             return {
                 title: "Заявка отклонена",
@@ -58,8 +74,15 @@ function getProfileStatus(status: string | null): ProfileStatus {
                 icon: <ShieldAlert size={28} />,
                 canApply: false,
             };
-        case "Unfiled":
         case null:
+            return {
+                title: "Проверяем статус заявки",
+                text: "",
+                tone: style.pending,
+                icon: <Clock3 size={28} />,
+                canApply: false,
+            };
+        case "Unfiled":
         default:
             return {
                 title: "Заявка не подана",
@@ -85,8 +108,8 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
     const router = useRouter();
     const status = useStatus(user.id ?? "");
     const profileStatus = useMemo(
-        () => user.isBanned ? getBannedProfileStatus() : getProfileStatus(status),
-        [status, user.isBanned]
+        () => (user.isBanned ? getBannedProfileStatus() : getProfileStatus(status)),
+        [status, user.isBanned],
     );
     const [isNameModalOpen, setIsNameModalOpen] = useState(false);
     const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
@@ -98,16 +121,10 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
     const mustSetNickname = needsMinecraftNickname(user);
     const displayName = mustSetNickname ? "Нужно задать никнейм" : user.name;
 
-    const avatarSrc = user.avatarIco
-        ? `${process.env.NEXT_PUBLIC_SERVER_URL_HTTP}${user.avatarIco}`
-        : null;
+    const avatarSrc = user.avatarIco ? `${process.env.NEXT_PUBLIC_SERVER_URL_HTTP || ""}${user.avatarIco}` : null;
     const isAdmin = user.roles?.includes("Admin") ?? false;
     const isModerator = user.roles?.includes("Moderator") ?? false;
-    const userRoleLabel = isAdmin
-        ? "Админ"
-        : isModerator
-            ? "Модератор"
-            : "Обычный пользователь";
+    const userRoleLabel = isAdmin ? "Админ" : isModerator ? "Модератор" : "Обычный пользователь";
 
     useEffect(() => {
         return () => {
@@ -206,11 +223,23 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                     <div className={style.heroPanel}>
                         <div className={style.avatarWrap}>
                             {avatarSrc ? (
-                                <img src={avatarSrc} alt="avatar" className={style.avatar} />
+                                <Image
+                                    unoptimized
+                                    width={140}
+                                    height={140}
+                                    src={avatarSrc}
+                                    alt=""
+                                    className={style.avatar}
+                                />
                             ) : (
-                                <Image src={icouser} alt="avatar" className={style.avatar} />
+                                <Image src={icouser} alt="" className={style.avatar} />
                             )}
-                            <button className={style.avatarEdit} type="button" onClick={() => setIsAvatarModalOpen(true)} aria-label="Сменить аватар">
+                            <button
+                                className={style.avatarEdit}
+                                type="button"
+                                onClick={() => setIsAvatarModalOpen(true)}
+                                aria-label="Сменить аватар"
+                            >
                                 <Camera size={18} />
                             </button>
                         </div>
@@ -229,7 +258,11 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                         </div>
 
                         <div className={style.actions}>
-                            <button type="button" className={style.secondaryButton} onClick={() => setIsNameModalOpen(true)}>
+                            <button
+                                type="button"
+                                className={style.secondaryButton}
+                                onClick={() => setIsNameModalOpen(true)}
+                            >
                                 <PenLine size={18} />
                                 Никнейм
                             </button>
@@ -273,19 +306,38 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                 </section>
             </div>
 
-            <Modal isOpen={isNameModalOpen} onClose={() => setIsNameModalOpen(false)} canClose={!mustSetNickname}>
+            <Modal
+                label="Никнейм"
+                isOpen={isNameModalOpen}
+                onClose={() => setIsNameModalOpen(false)}
+                canClose={!mustSetNickname}
+            >
                 <form className={style.modalForm} onSubmit={handleNicknameUpdate}>
                     <h2>{mustSetNickname ? "Задайте никнейм" : "Смена никнейма"}</h2>
-                    {mustSetNickname ? <p className={style.formHint}>После входа через внешний сервис нужно выбрать никнейм для профиля.</p> : null}
-                    <input value={nickname} type="text" placeholder="Новый никнейм" onChange={(event) => setNickname(event.target.value)} />
-                    {message ? <p className={style.formMessage}>{message}</p> : null}
+                    {mustSetNickname ? (
+                        <p className={style.formHint}>
+                            После входа через внешний сервис нужно выбрать никнейм для профиля.
+                        </p>
+                    ) : null}
+                    <input
+                        aria-label="Новый никнейм"
+                        value={nickname}
+                        type="text"
+                        placeholder="Новый никнейм"
+                        onChange={(event) => setNickname(event.target.value)}
+                    />
+                    {message ? (
+                        <p role="alert" className={style.formMessage}>
+                            {message}
+                        </p>
+                    ) : null}
                     <button type="submit" className={style.primaryButton} disabled={isSaving}>
                         {isSaving ? "Сохраняю..." : "Сохранить"}
                     </button>
                 </form>
             </Modal>
 
-            <Modal isOpen={isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)}>
+            <Modal label="Аватар" isOpen={isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)}>
                 <form className={style.modalForm} onSubmit={handleAvatarUpload}>
                     <h2>Смена аватара</h2>
                     <label className={style.filePicker}>
@@ -293,8 +345,21 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                         Выбрать изображение
                         <input type="file" accept="image/*" onChange={handleFileChange} />
                     </label>
-                    {preview ? <img src={preview} alt="Preview" className={style.preview} /> : null}
-                    {message ? <p className={style.formMessage}>{message}</p> : null}
+                    {preview ? (
+                        <Image
+                            unoptimized
+                            width={160}
+                            height={160}
+                            src={preview}
+                            alt="Предпросмотр аватара"
+                            className={style.preview}
+                        />
+                    ) : null}
+                    {message ? (
+                        <p role="alert" className={style.formMessage}>
+                            {message}
+                        </p>
+                    ) : null}
                     <button type="submit" className={style.primaryButton} disabled={isSaving}>
                         {isSaving ? "Загружаю..." : "Загрузить"}
                     </button>
@@ -308,8 +373,6 @@ export default function ProfilePage() {
     const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-
-    BubbleControler();
 
     useEffect(() => {
         const loadUser = async () => {

@@ -17,8 +17,6 @@ export default function AdminLoginPage() {
     const telegramWidgetRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        document.body.style.background = "#13061E";
-
         const checkAdmin = async () => {
             const response = await fetchAdminMe();
 
@@ -121,7 +119,11 @@ export default function AdminLoginPage() {
                         />
                     </div>
 
-                    {message ? <p className={style.message}>{message}</p> : null}
+                    {message ? (
+                        <p role="alert" className={style.message}>
+                            {message}
+                        </p>
+                    ) : null}
 
                     <button className={style.button} type="submit" disabled={isSubmitting}>
                         {isSubmitting ? "Проверяю..." : "Войти"}
@@ -130,10 +132,18 @@ export default function AdminLoginPage() {
 
                 <div className={style.oauthBlock}>
                     <span>Войти через сервис</span>
-                    <button type="button" className={style.oauthButton} onClick={() => googleAuth(getAdminReturnUrl())}>
+                    <button
+                        type="button"
+                        className={style.oauthButton}
+                        onClick={() => googleAuth(getAdminReturnUrl())}
+                    >
                         Google
                     </button>
-                    <button type="button" className={style.oauthButton} onClick={() => discordAuth(getAdminReturnUrl())}>
+                    <button
+                        type="button"
+                        className={style.oauthButton}
+                        onClick={() => discordAuth(getAdminReturnUrl())}
+                    >
                         Discord
                     </button>
                     <div className={style.telegramWidget} ref={telegramWidgetRef} />

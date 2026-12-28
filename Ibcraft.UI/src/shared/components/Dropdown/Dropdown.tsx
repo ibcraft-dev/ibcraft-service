@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import style from "./dropdown.module.css";
 
 interface DropdownProps {
@@ -24,7 +24,7 @@ export default function Dropdown({children, icon, onToggle, isOpen}: DropdownPro
         return () => {
             window.removeEventListener('click', handleClickOutside);
         };
-    }, []);
+    }, [isOpen, onToggle]);
 
     useEffect(() => {
         if (isOpen && dropdownRef.current) {

@@ -1,45 +1,59 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
 import style from "./Modal.module.css";
 
-interface ModalProps {
+type ModalProps = {
     isOpen: boolean;
     onClose: () => void;
+    label: string;
     canClose?: boolean;
-    children: React.ReactNode;
-}
+    side?: "left" | "right";
+    className?: string;
+    children: ReactNode;
+};
 
-export default function Modal({ isOpen, onClose, canClose = true, children }: ModalProps) {
-    const [overflow, setOverflow] = useState(false);
-
+// Native modal dialogs keep focus and pointer input inside the top layer.
+export default function Modal({
+    isOpen,
+    onClose,
+    label,
+    canClose = true,
+    side,
+    className = "",
+    children,
+}: ModalProps) {
+    const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
-        setOverflow(isOpen);
+        const dialog = ref.current;
+        if (!dialog || !isOpen) return;
+        dialog.showModal();
+        return () => dialog.close();
     }, [isOpen]);
 
-    useEffect(() => {
-        document.body.style.overflow = overflow ? "hidden" : "";
-    }, [overflow]);
-
-    useEffect(() => {
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape" && canClose) onClose();
-        };
-
-        if (isOpen) {
-            document.addEventListener("keydown", handleEscape);
-        }
-
-        return () => document.removeEventListener("keydown", handleEscape);
-    }, [isOpen, canClose, onClose]);
-
-    if (!isOpen) return null;
-
-    return (
-        <div className={style.modal_overlay} onClick={canClose ? onClose : undefined}>
-            <div className={style.modal_content} onClick={(event) => event.stopPropagation()}>
+    return isOpen ? (
+        <dialog
+            ref={ref}
+            aria-label={label}
+            data-side={side}
+            className={style.dialog + " " + className}
+            onCancel={(event) => {
+                event.preventDefault();
+                if (canClose) onClose();
+            }}
+            onClick={(event) => {
+                if (event.target === event.currentTarget && canClose) onClose();
+            }}
+        >
+            <div className={style.inner}>
+                {canClose && (
+                    <button className={style.close} aria-label="Закрыть" type="button" onClick={onClose}>
+                        <X size={20} />
+                    </button>
+                )}
                 {children}
-                {canClose ? <button className={style.close_button} onClick={onClose}>Закрыть</button> : null}
             </div>
-        </div>
-    );
+        </dialog>
+    ) : null;
 }

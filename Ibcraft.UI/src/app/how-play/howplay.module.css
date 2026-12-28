@@ -1,3 +1,42 @@
-.disabled {
-    display: none;
+.page {
+  padding-block: clamp(28px, 5vw, 86px);
+  counter-reset: guide;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space);
+  margin-block: calc(var(--space) * 2);
+}
+.steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: clamp(20px, 2.5vw, 46px);
+  border-radius: 22px;
+}
+.steps li::before {
+  counter-increment: guide;
+  content: counter(guide, decimal-leading-zero);
+  color: var(--accent);
+  font-weight: 700;
+}
+.steps p {
+  color: var(--muted);
+}
+.steps strong {
+  color: white;
+}
+.page a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #e1c0ff;
+  font-weight: 600;
+  margin-top: auto;
+}
+.page a:hover {
+  text-decoration: underline;
 }
