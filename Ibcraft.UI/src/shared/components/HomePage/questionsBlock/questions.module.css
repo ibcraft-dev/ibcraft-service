@@ -1,7 +1,7 @@
 .questions_block {
     position: relative;
     max-height: 300vh;
-    margin-top: 120px;
+    margin-top: 96px;
 }
 
 .qa_title {
@@ -14,7 +14,7 @@
     margin-top: 55px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 10px;
     font-size: 18px;
     font-weight: bold;
 }
@@ -33,6 +33,8 @@
     flex-direction: row;
     list-style: none;
     justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
     padding-left: 10px;
 }
 
@@ -93,4 +95,39 @@
         font-size: 20px;
     }
     
+ }
+
+ @media (max-width: 600px) {
+    .questions_block {
+        margin-top: 64px;
+    }
+
+    .qa_title {
+        font-size: 28px;
+        line-height: 1.2;
+    }
+
+    .questions_grid {
+        margin-top: 28px;
+        gap: 8px;
+        font-size: 15px;
+        line-height: 1.4;
+    }
+
+    .question {
+        padding: 14px 12px;
+        border-radius: 20px;
+    }
+
+    .question summary {
+        padding-left: 2px;
+    }
+
+    .question[open] {
+        border-width: 3px;
+    }
+
+    .question_response {
+        line-height: 1.5;
+    }
  }

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  devIndicators: false,
   async rewrites() {
     const backendUrl = process.env.BACKEND_INTERNAL_URL ?? "http://backend_ibcraft:8080";
 

@@ -1,6 +1,6 @@
 .card_blocks {
     /* max-height: 240vh; */
-    margin-top: 170px;
+    margin-top: 112px;
     display: flex;
     justify-content: center;
 }
@@ -9,6 +9,7 @@
     display: grid;
     grid-template-columns: 290px 290px 290px;
     column-gap: 90px;
+    justify-content: center;
 }
 
 .card {
@@ -93,10 +94,19 @@
 
 @media (max-width: 965px) {
     .cards {
-        grid-template-rows: 290px 290px 400px;
-        grid-template-columns:none;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        row-gap: 24px;
+        justify-content: center;
+        width: min(100%, 360px);
+    }
 
-        row-gap: 250px;
+    .card {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        padding-bottom: 20px;
+        box-sizing: border-box;
     }
 }
 
@@ -109,5 +119,27 @@
 @media (max-height: 344px) {
     .card_blocks{
         max-height: 400vh;
+    }
+}
+
+@media (max-width: 600px) {
+    .card_blocks {
+        margin-top: 72px;
+    }
+
+    .title_card {
+        padding: 18px 12px 10px;
+        font-size: 18px;
+    }
+
+    .title_card img {
+        width: 45px;
+        height: 45px;
+    }
+
+    .context_card {
+        padding: 8px 18px;
+        font-size: 17px;
+        line-height: 1.45;
     }
 }

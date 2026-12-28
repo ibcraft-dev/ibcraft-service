@@ -31,8 +31,8 @@ function MainBlock() {
 
         <div className={style.main}>
             <section>
-                <div className={style.dragofox}>
-                    <Image src={dragofox} alt="Dragon" width={380} height={380} />
+                <div className={style.dragofox} aria-hidden="true">
+                    <Image src={dragofox} alt="" width={318} height={665} priority />
                 </div>
             </section>
             <div className="container">
@@ -42,13 +42,12 @@ function MainBlock() {
                 <div className={style.wrapper}>
                     <div className={style.discription_block}>
                         <p className={style.discription_context}>
-                            Ванильный <span>полу-РП сервер</span> Minecraft на версии
-                            1.21 для любителей классического выживания с парочкой небольших плагинов
+                            Ванильный <span>полу-РП сервер</span> Minecraft для любителей классического выживания с парочкой небольших плагинов
                         </p>
                     </div>
                     <div className={style.options_block}>
 
-                        <OptionsButton onClick={hadleCopyClick} disabled={false} loading={false} icon={""} href="#" className={style.ip_btn}>
+                        <OptionsButton onClick={hadleCopyClick} disabled={false} loading={false} icon={""} className={style.ip_btn}>
                             <span className={style.icon_option}>
                                 <svg width="21px" height="21px" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M768 832a128 128 0 0 1-128 128H192A128 128 0 0 1 64 832V384a128 128 0 0 1 128-128v64a64 64 0 0 0-64 64v448a64 64 0 0 0 64 64h448a64 64 0 0 0 64-64h64z" /><path d="M384 128a64 64 0 0 0-64 64v448a64 64 0 0 0 64 64h448a64 64 0 0 0 64-64V192a64 64 0 0 0-64-64H384zm0-64h448a128 128 0 0 1 128 128v448a128 128 0 0 1-128 128H384a128 128 0 0 1-128-128V192A128 128 0 0 1 384 64z" />

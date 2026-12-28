@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { useEffect } from "react";
 import style from './button.module.css';
 import Image from 'next/image'
 
@@ -15,24 +14,27 @@ interface OptionButtonProps {
 
 
 export default function OptionsButton({children, onClick, disabled, loading, className, icon, href}: OptionButtonProps) {
-    useEffect(() => {
-        const iconElement = document.getElementById('icon');
-        if (!icon && iconElement != null) {
-          iconElement.style.display = "none";
-      
-        }
-      }, [icon]);
-    
-    return (
-        <Link
-            className={`${style.buttonOption} ${className ? className : style.padding} ${disabled ? "disabled_btn" : ""} ${loading ? "loading" : ""}`} 
-            onClick={onClick}
-            href={href ? href : ""}
-        >
+    const classNames = `${style.buttonOption} ${className ? className : style.padding} ${disabled ? "disabled_btn" : ""} ${loading ? "loading" : ""}`;
+    const content = (
+        <>
             {icon && (
-                <Image src={icon} id='icon' width={20} height={20} alt='icons' style={{position: "relative", marginTop: "3px"}}/>
+                <Image src={icon} width={20} height={20} alt="" style={{position: "relative", marginTop: "3px"}}/>
             )}
             {children}
-        </Link>
-    )
+        </>
+    );
+
+    if (href) {
+        return (
+            <Link className={classNames} onClick={onClick} href={href}>
+                {content}
+            </Link>
+        );
+    }
+
+    return (
+        <button className={classNames} onClick={onClick} disabled={disabled || loading} type="button">
+            {content}
+        </button>
+    );
 }

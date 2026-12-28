@@ -32,7 +32,10 @@
     font-size: 29px;
     border: #fff solid 2px;
     fill: #fff;
-    gap: 10px
+    gap: 10px;
+    font: inherit;
+    font-size: 29px;
+    cursor: pointer;
 }
 
 .buttonOption:hover {

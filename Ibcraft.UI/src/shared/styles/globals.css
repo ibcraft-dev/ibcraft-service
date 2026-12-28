@@ -18,6 +18,7 @@ h1 {
   --elementcolor: #13061E;
   --openelementcolor: #190826;
   --main-color: #1a0d2b;
+  --site-background: linear-gradient(162deg, rgba(151, 71, 255, 0.20) 0%, rgba(33, 11, 52, 0.20) 49.72%, rgba(135, 0, 255, 0.20) 98.15%), #210B34;
 }
 
 body::-webkit-scrollbar {
@@ -42,7 +43,10 @@ html, body {
 
 
 body {
-  background: linear-gradient(162deg, rgba(151, 71, 255, 0.20) 0%, rgba(33, 11, 52, 0.20) 49.72%, rgba(135, 0, 255, 0.20) 98.15%), #210B34;
+  background:
+    radial-gradient(circle at 74% 8%, rgba(116, 35, 185, .22), transparent 28rem),
+    radial-gradient(circle at 15% 34%, rgba(63, 24, 103, .2), transparent 30rem),
+    #150b24;
   background-attachment: fixed;
   color: var(--textcolor);
   font-family: "Oxygen", system-ui;
@@ -57,7 +61,7 @@ main {
 .container {
   max-width: 1920px;
   margin: 0 auto;
-  padding: 0 120px;
+  padding: 0 clamp(20px, 6vw, 120px);
   font-family: "Oxygen", system-ui;
   
 }
@@ -71,18 +75,16 @@ main {
   height: 100%;
   overflow: hidden;
   z-index: -1;
+  pointer-events: none;
 }
 
 .bubble {
   -webkit-mask-image: url("/Vector.svg");
   mask-image: url("/Vector.svg");
-
   -webkit-mask-size: contain;
   mask-size: contain;
-    
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-
   position: absolute;
   bottom: -100px;
   width: 20px;
@@ -92,28 +94,15 @@ main {
   animation: bubble_animation 5s linear infinite;
 }
 
-
 @keyframes bubble_animation {
-  0% {
-      transform: translateY(0) scale(0.5); /* Начинает с меньшего размера */
-      opacity: 0; /* Прозрачный в начале */
-    }
-  20% {
-      opacity: 1; /* Постепенное появление */
-      transform: translateY(-20vh) scale(1); /* Пузырь увеличивается до обычного размера */
-    }
-  80% {
-      opacity: 1; /* Видимый в середине анимации */
-      transform: translateY(-80vh) scale(1.2); /* Немного увеличивается */
-    }
-  100% {
-      transform: translateY(-100vh) scale(1.5); /* Поднимается вверх и немного увеличивается */
-      opacity: 0; /* Исчезает в конце */
-    }
+  0% { transform: translateY(0) scale(0.5); opacity: 0; }
+  20% { opacity: 1; transform: translateY(-20vh) scale(1); }
+  80% { opacity: 1; transform: translateY(-80vh) scale(1.2); }
+  100% { transform: translateY(-100vh) scale(1.5); opacity: 0; }
 }
 
 @media (max-width: 1055px) {
   .container {
-      padding: 0 3vh;
+      padding: 0 clamp(16px, 4vw, 42px);
   }
 }

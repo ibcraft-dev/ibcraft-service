@@ -6,14 +6,6 @@ function Footer() {
             <div className="container">
                 <div className={style.content}>
                     <p className={style.copyright}>Copyright © IB-Craft 2024. Все права защищены. Сервера IB-Craft не относятся к Mojang Studios.</p>
-                    <div className={style.socal_btn}>
-                        <span>
-                            <a href="/vk" id={style.vk} className={style.ico_socal}></a>
-                        </span>
-                        <span>
-                            <a href="/discord" id={style.discord} className={style.ico_socal}></a>
-                        </span>
-                    </div>
                 </div>
             </div>
         </footer>
