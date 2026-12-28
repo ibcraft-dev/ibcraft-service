@@ -2,11 +2,14 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { fetchSocialSettings, updateSocialSettings } from "@hooks/hookAdmin";
+import { DEFAULT_MINECRAFT_VERSION, MINECRAFT_VERSION_PATTERN } from "@hooks/useMinecraftVersion";
 import style from "./adminSettings.module.css";
 
 export default function AdminSettingsPanel() {
     const [telegramUrl, setTelegramUrl] = useState("/telegram");
     const [discordUrl, setDiscordUrl] = useState("/discord");
+    const [minecraftVersion, setMinecraftVersion] = useState(DEFAULT_MINECRAFT_VERSION);
+    const [isLoaded, setIsLoaded] = useState(false);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
     const [isSaving, setIsSaving] = useState(false);
@@ -17,6 +20,8 @@ export default function AdminSettingsPanel() {
             if (response.status === 200 && response.data) {
                 setTelegramUrl(response.data.telegramUrl);
                 setDiscordUrl(response.data.discordUrl);
+                setMinecraftVersion(response.data.minecraftVersion || DEFAULT_MINECRAFT_VERSION);
+                setIsLoaded(true);
             } else {
                 setError("Не удалось загрузить настройки.");
             }
@@ -35,19 +40,28 @@ export default function AdminSettingsPanel() {
             return;
         }
 
+        if (!MINECRAFT_VERSION_PATTERN.test(minecraftVersion.trim())) {
+            setError("Укажите корректную версию Minecraft, например 26.2 или 1.21.11.");
+            return;
+        }
+
         setIsSaving(true);
         const response = await updateSocialSettings({
             telegramUrl: telegramUrl.trim(),
             discordUrl: discordUrl.trim(),
+            minecraftVersion: minecraftVersion.trim(),
         });
         setIsSaving(false);
 
         if (response.status !== 200) {
-            setError("Ссылка должна начинаться с http://, https:// или /.");
+            setError("Не удалось сохранить настройки. Проверьте ссылки и версию Minecraft.");
             return;
         }
 
-        setMessage("Ссылки сохранены.");
+        if (response.data) {
+            setMinecraftVersion(response.data.minecraftVersion || minecraftVersion.trim());
+        }
+        setMessage("Настройки сохранены.");
     };
 
     return (
@@ -55,7 +69,7 @@ export default function AdminSettingsPanel() {
             <header className={style.header}>
                 <span className={style.kicker}>Админ-панель</span>
                 <h1>Настройки</h1>
-                <p>Общие ссылки, которые используются в кнопках социальных сетей в шапке сайта.</p>
+                <p>Общие настройки сайта: ссылки на социальные сети и текущая версия Minecraft.</p>
             </header>
 
             <form className={style.card} onSubmit={handleSubmit}>
@@ -88,10 +102,23 @@ export default function AdminSettingsPanel() {
                     <small>Эта ссылка появится на кнопке Discord в шапке сайта.</small>
                 </label>
 
+                <label className={style.field}>
+                    <span>Версия Minecraft</span>
+                    <input
+                        value={minecraftVersion}
+                        onChange={(event) => setMinecraftVersion(event.target.value)}
+                        placeholder="26.2"
+                        maxLength={32}
+                        type="text"
+                        required
+                    />
+                    <small>Эта версия будет отображаться на главной странице и в ответах на частые вопросы.</small>
+                </label>
+
                 {error && <p className={style.error}>{error}</p>}
                 {message && <p className={style.success}>{message}</p>}
 
-                <button className={style.submit} type="submit" disabled={isSaving}>
+                <button className={style.submit} type="submit" disabled={isSaving || !isLoaded}>
                     {isSaving ? "Сохранение..." : "Сохранить изменения"}
                 </button>
             </form>

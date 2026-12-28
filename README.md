@@ -45,7 +45,17 @@ Authentication__Discord__ClientSecret=
 Authentication__Telegram__BotToken=
 NEXT_PUBLIC_TELEGRAM_BOT_USERNAME=
 NEXT_PUBLIC_SERVER_URL_HTTP=http://localhost:8080
+CLIENT_ADDRESS=http://localhost:3000
 ```
+
+Для публичного сайта за nginx используй в .env.dev:
+
+```text
+CLIENT_ADDRESS=https://ibcraft.ru
+NEXT_PUBLIC_SERVER_URL_HTTP=
+```
+
+Пустой NEXT_PUBLIC_SERVER_URL_HTTP означает запросы к API на том же домене. Для локальной разработки оставь адреса localhost из примера выше.
 
 ### Google
 
@@ -57,18 +67,16 @@ NEXT_PUBLIC_SERVER_URL_HTTP=http://localhost:8080
 6. В `Authorized redirect URIs` добавь:
 
 ```text
-http://localhost:8080/api/auth/google/callback
+https://ibcraft.ru/signin-google
 ```
 
-Для проверки через ngrok добавь еще:
-
-```text
-https://your-backend.ngrok-free.dev/api/auth/google/callback
-```
+Для локальной разработки зарегистрируй также http://localhost:8080/signin-google. Если используется ngrok, зарегистрируй https://your-backend.ngrok-free.dev/signin-google. URL должен совпадать с фактическим публичным адресом callback.
 
 После создания скопируй `Client ID` и `Client secret` в `.env.dev`.
 
-### Discord
+### Discord (необязательно)
+
+Если Discord-авторизация не нужна, оставь оба поля ClientId и ClientSecret пустыми.
 
 1. Открой Discord Developer Portal: `https://discord.com/developers/applications`
 2. Создай приложение.
@@ -77,14 +85,10 @@ https://your-backend.ngrok-free.dev/api/auth/google/callback
 5. В `Redirects` добавь:
 
 ```text
-http://localhost:8080/api/auth/discord/callback
+https://ibcraft.ru/signin-discord
 ```
 
-Для проверки через ngrok добавь еще:
-
-```text
-https://your-backend.ngrok-free.dev/api/auth/discord/callback
-```
+Для локальной разработки зарегистрируй также http://localhost:8080/signin-discord; для ngrok — https://your-backend.ngrok-free.dev/signin-discord.
 
 ### Telegram
 

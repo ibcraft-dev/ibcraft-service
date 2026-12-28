@@ -46,7 +46,7 @@
 .secondaryButton { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); }
 .secondaryButton:hover { border-color: rgba(242,122,223,.75); background: rgba(242,122,223,.1); transform: translateY(-2px); }
 .heroActions img { width: 22px; height: 22px; object-fit: contain; }
-.featuresSection, .aboutSection, .faqSection, .finalCta { padding-top: 120px; }
+.featuresSection, .aboutSection, .faqSection { padding-top: 120px; }
 .revealSection { opacity: 0; transform: translateY(48px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
 .revealSection.revealVisible { opacity: 1; transform: translateY(0); }
 .revealVisible .featureCard { animation: cardReveal .7s ease both; }
@@ -54,7 +54,7 @@
 .revealVisible .featureCard:nth-child(3) { animation-delay: .16s; }
 @keyframes cardReveal { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
 .sectionHeading { max-width: 670px; }
-.sectionHeading h2, .aboutCopy h2, .faqIntro h2, .ctaCard h2 { margin: 13px 0 15px; color: #fff; font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -.045em; line-height: 1.05; }
+.sectionHeading h2, .aboutCopy h2, .faqIntro h2 { margin: 13px 0 15px; color: #fff; font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -.045em; line-height: 1.05; }
 .sectionHeading > p:last-child, .faqIntro > p:last-of-type { color: #a99db2; font-size: 17px; line-height: 1.6; }
 .featureGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 46px; }
 .featureCard { position: relative; min-height: 282px; padding: 28px; border: 1px solid rgba(255,255,255,.09); border-radius: 20px; background: linear-gradient(145deg, rgba(49, 24, 69, .65), rgba(28, 15, 43, .58)); box-shadow: inset 0 1px rgba(255,255,255,.03); }
@@ -82,25 +82,28 @@
 .revealVisible .characters img { opacity: 1; }
 .revealVisible .moderatorSkin { transform: translateX(0) scale(.88); }
 .revealVisible .ownerSkin { transform: translateX(0); }
-.faqLayout { display: grid; grid-template-columns: .72fr 1.28fr; gap: 90px; align-items: start; }
+.faqLayout { display: grid; grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
 .faqIntro { max-width: 320px; }
 .faqIntro > p:last-of-type { margin-bottom: 28px; font-size: 15px; }
 .outlineButton { min-height: 44px; padding: 0 18px; border: 1px solid rgba(255,255,255,.2); background: transparent; font-size: 13px; }
-.questions { margin-top: 44px; }
-.question { margin-bottom: 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: linear-gradient(115deg, rgba(48, 25, 68, .55), rgba(29, 15, 44, .42)); overflow: hidden; }
-.question summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 21px 0; color: #f7f0f8; font-size: 16px; font-weight: 700; line-height: 1.35; cursor: pointer; list-style: none; }
-.question summary, .question p { padding-left: 20px; padding-right: 20px; }
+.questions { min-width: 0; margin-top: 12px; }
+.question { margin-bottom: 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: linear-gradient(115deg, rgba(48, 25, 68, .55), rgba(29, 15, 44, .42)); overflow: hidden; }
+.question summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; color: #f7f0f8; font-size: 16px; font-weight: 700; line-height: 1.35; cursor: pointer; list-style: none; }
+.question summary, .question p { padding-left: 16px; padding-right: 16px; box-sizing: border-box; }
+.question summary span { min-width: 0; flex: 1; overflow-wrap: break-word; }
 .question summary::-webkit-details-marker { display: none; }
 .question summary b { flex: 0 0 auto; color: #cf91ee; font-size: 25px; font-weight: 300; transition: transform .2s ease; }
 .question[open] summary b { transform: rotate(45deg); }
-.question p { max-width: 680px; padding-bottom: 21px; color: #a99db2; font-size: 15px; line-height: 1.6; }
+.question p { width: 100%; padding-bottom: 14px; color: #a99db2; font-size: 15px; line-height: 1.5; text-align: left; overflow-wrap: break-word; }
 .question[open] p { animation: answerReveal .35s ease both; }
 @keyframes answerReveal { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-.finalCta { padding-bottom: 110px; }
-.ctaCard { display: flex; align-items: center; justify-content: space-between; gap: 30px; padding: 42px 48px; border: 1px solid rgba(242, 122, 223, .24); border-radius: 22px; background: linear-gradient(105deg, rgba(87, 36, 112, .4), rgba(39, 19, 62, .72)); }
-.ctaCard h2 { max-width: 620px; margin-bottom: 8px; font-size: clamp(28px, 3.5vw, 43px); }
-.ctaCard p:last-child { color: #b9aabe; font-size: 15px; }
-.ctaButton { flex: 0 0 auto; min-width: 180px; }
+.finalCta { padding-top: clamp(42px, 5vw, 64px); padding-bottom: clamp(32px, 4vw, 48px); }
+.ctaCard { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: clamp(20px, 3vw, 44px); padding: clamp(22px, 2.5vw, 36px) clamp(20px, 3vw, 44px); border: 1px solid rgba(242, 122, 223, .24); border-radius: 22px; background: linear-gradient(105deg, rgba(87, 36, 112, .4), rgba(39, 19, 62, .72)); }
+.ctaCard > div { min-width: 0; }
+.ctaCard .kicker { letter-spacing: .13em; }
+.ctaCard h2 { margin: 10px 0 8px; color: #fff; font-size: clamp(24px, 2.2vw, 38px); font-weight: 700; letter-spacing: -.02em; line-height: 1.16; text-wrap: balance; overflow-wrap: break-word; }
+.ctaCard p:last-child { color: #b9aabe; font-size: 15px; line-height: 1.5; }
+.ctaButton { justify-self: end; min-width: 180px; box-sizing: border-box; }
 
 @media (max-width: 900px) {
   .hero { padding-top: 48px; }
@@ -114,9 +117,10 @@
   .featureCard { min-height: auto; }
   .aboutPanel { padding: 42px 90px; }
   .characters img { width: 180px; bottom: -34px; }
-  .faqLayout { grid-template-columns: 1fr; gap: 42px; }
+  .faqLayout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .faqIntro { max-width: 600px; }
-  .ctaCard { align-items: flex-start; flex-direction: column; }
+  .ctaCard { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ctaButton { justify-self: start; }
 }
 
 @media (max-width: 600px) {
@@ -125,15 +129,17 @@
   .heroActions { flex-direction: column; align-items: stretch; }
   .copyButton, .primaryButton { width: 100%; }
   .serverAddress { flex-wrap: wrap; }
-  .featuresSection, .aboutSection, .faqSection, .finalCta { padding-top: 80px; }
+  .featuresSection, .aboutSection, .faqSection { padding-top: 80px; }
+  .finalCta { padding-top: 32px; padding-bottom: 28px; }
   .aboutPanel { min-height: 390px; padding: 32px 24px; border-radius: 20px; }
   .aboutCopy h2, .faqIntro h2, .sectionHeading h2 { font-size: 36px; }
   .characters img { width: 132px; bottom: -22px; }
   .moderatorSkin { left: -4%; }
   .ownerSkin { right: -4%; }
-  .questions { margin-top: 34px; }
-  .ctaCard { padding: 30px 24px; }
-  .ctaButton { width: 100%; }
+  .questions { margin-top: 0; }
+  .question summary, .question p { padding-left: 12px; padding-right: 12px; }
+  .ctaCard { padding: 22px 18px; }
+  .ctaButton { width: 100%; min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

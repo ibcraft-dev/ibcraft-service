@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Ibcraft.Application.Abstracts.Auth;
 using Ibcraft.Application.Entity;
 using Ibcraft.DataAccess;
@@ -435,6 +436,7 @@ public static class AdminEndpoints
         {
             telegramUrl = settings.TelegramUrl,
             discordUrl = settings.DiscordUrl,
+            minecraftVersion = settings.MinecraftVersion,
             updatedAt = settings.UpdatedAtUtc
         });
     }
@@ -446,7 +448,8 @@ public static class AdminEndpoints
         return Results.Ok(new
         {
             telegramUrl = settings.TelegramUrl,
-            discordUrl = settings.DiscordUrl
+            discordUrl = settings.DiscordUrl,
+            minecraftVersion = settings.MinecraftVersion
         });
     }
 
@@ -456,6 +459,13 @@ public static class AdminEndpoints
     {
         var telegramUrl = request.TelegramUrl?.Trim() ?? string.Empty;
         var discordUrl = request.DiscordUrl?.Trim() ?? string.Empty;
+        var minecraftVersion = request.MinecraftVersion?.Trim();
+
+        if (minecraftVersion is not null &&
+            (minecraftVersion.Length > 32 || !Regex.IsMatch(minecraftVersion, @"^[0-9]{1,4}(?:\.[0-9]{1,4}){1,2}(?:[-+][A-Za-z0-9._-]{1,16})?$")))
+        {
+            return Results.BadRequest(new { message = "Укажите корректную версию Minecraft, например 26.2 или 1.21.11." });
+        }
 
         if (!IsSafeSocialLink(telegramUrl) || !IsSafeSocialLink(discordUrl))
         {
@@ -465,10 +475,15 @@ public static class AdminEndpoints
         var settings = await GetOrCreateSiteSettings(db);
         settings.TelegramUrl = telegramUrl;
         settings.DiscordUrl = discordUrl;
+        // Older admin clients can still update social links without resetting the Minecraft version.
+        if (minecraftVersion is not null)
+        {
+            settings.MinecraftVersion = minecraftVersion;
+        }
         settings.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        return Results.Ok(new { telegramUrl, discordUrl, updatedAt = settings.UpdatedAtUtc });
+        return Results.Ok(new { telegramUrl, discordUrl, minecraftVersion = settings.MinecraftVersion, updatedAt = settings.UpdatedAtUtc });
     }
 
     private static async Task<SiteSettingsEntity> GetOrCreateSiteSettings(IbCraftDbContext db)
@@ -517,5 +532,5 @@ public static class AdminEndpoints
     private record AdminUpdateUserRequest(string Nickname, string Email, bool EmailConfirmed, string Role);
     private record AdminUpdatePasswordRequest(string Password, string ConfirmPassword);
     private record AdminBanUserRequest(bool IsBanned);
-    private record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl);
+    private record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl, string? MinecraftVersion = null);
 }

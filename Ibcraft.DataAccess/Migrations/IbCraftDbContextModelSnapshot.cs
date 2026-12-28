@@ -112,6 +112,10 @@ namespace Ibcraft.DataAccess.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("MinecraftVersion")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("TelegramUrl")
                         .IsRequired()
                         .HasColumnType("text");

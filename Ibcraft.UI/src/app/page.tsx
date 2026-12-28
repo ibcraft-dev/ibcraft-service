@@ -15,6 +15,8 @@ import moderatorSkin from "@static/ib_craft_moderader.svg";
 import userIcon from "@static/user_ico.svg";
 import downloadIcon from "@static/download_ico.svg";
 import BubbleBackground from "@components/EffectComponents/BubbleContainer";
+import { useMinecraftVersion } from "@hooks/useMinecraftVersion";
+import { getMinecraftFaq } from "@lib/minecraftFaq";
 
 const SERVER_IP = "mc.ibcraft.ru";
 
@@ -31,12 +33,12 @@ const features = [
     eyebrow: "Всё необходимое",
     title: "Современные технологии",
     items: [
-      "Онлайн карта мира SquareMap",
-      "Ядро Pufferfish последней версии",
-      "Синхронизация с Discord Rich Presence",
+      "Оптимизированное ядро Paper",
+      "Оптимизированная клиентская сборка Fabric с Sodium и поддержкой шейдеров Iris",
+      "Кастомные модели персонажей (CPM)",
       "Свой ресурс-пак сервера с кастомным контентом",
       "Голосовой чат",
-      "Плагин CoreProtect для защиты от гриферства и как следствие отсутствие приватов",
+      "CoreProtect: история изменений и откат последствий гриферства",
     ],
   },
   {
@@ -48,28 +50,7 @@ const features = [
   },
 ];
 
-const questions = [
-  {
-    question: "Вы позиционируете себя как ванильный сервер Minecraft. Можно ли играть на сервере без сборки?",
-    answer: "Да. Если вам лень/сложно/нет возможности установить сборку, то можно играть на ванильной версии 1.20.1",
-  },
-  {
-    question: "Обязательно ли нужен ресурспак или сборка сервера?",
-    answer: "Нет, но без него вы не будете видеть или слышать то, что видят/слышат другие игроки",
-  },
-  {
-    question: "У вас написано что вы Полу-РП сервер, я не люблю РП, можно я просто буду выживать и проходить Minecraft живя вне города играя \"ванильно\"?",
-    answer: "Да. Несмотря на то что мы позиционируем себя в первую очередь как Полу-РП сервер, мы так же являемся SMP сервером (Survival MultiPlayer), поэтому вы можете отказаться жить в городах и участвовать в ролевой составляющей сервера, но тогда вы не сможете в полную насладиться атмосферой сервера. Впрочем, это ваш выбор.",
-  },
-  {
-    question: "Можно ли зайти с версии выше/ниже?",
-    answer: "Нет. Только 1.20.1. Мы полностью отказались от плагина ViaVersion и особенно от ViaBackward, т.к. он ломал некоторые механики игры, например, карты клада превращались в обычные карты.",
-  },
-  {
-    question: "Разрешены ли войны?",
-    answer: "Да. Обе стороны должны знать о проведении войны, так же, война является крайней мерой решения конфликтов в случае если двум сторонам не удалось договориться.",
-  },
-];
+
 
 function ScrollRevealSection({
   children,
@@ -121,6 +102,7 @@ function ScrollRevealSection({
 export default function Home() {
   const { alertMessage, alertColor, alertSuccess } = useAlert();
   const [copied, setCopied] = useState(false);
+  const minecraftVersion = useMinecraftVersion();
 
   const copyIp = async () => {
     try {
@@ -192,7 +174,7 @@ export default function Home() {
                 </div>
               </div>
               <Image className={styles.heroCharacter} src={heroCharacter} alt="" priority />
-              <div className={styles.visualLabel}>SURVIVAL<br /><b>1.20.1</b></div>
+              <div className={styles.visualLabel}>SURVIVAL<br /><b>{minecraftVersion}</b></div>
             </div>
           </div>
         </div>
@@ -251,7 +233,7 @@ export default function Home() {
             <Link href="/rule" className={styles.outlineButton}>Все правила <span aria-hidden="true">→</span></Link>
           </div>
           <div className={styles.questions}>
-            {questions.map((item, index) => (
+            {getMinecraftFaq(minecraftVersion).map((item, index) => (
               <details className={styles.question} key={item.question} open={index === 0}>
                 <summary><span>{item.question}</span><b aria-hidden="true">+</b></summary>
                 <p>{item.answer}</p>

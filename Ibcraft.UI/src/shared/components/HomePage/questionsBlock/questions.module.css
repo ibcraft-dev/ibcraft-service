@@ -1,6 +1,5 @@
 .questions_block {
     position: relative;
-    max-height: 300vh;
     margin-top: 96px;
 }
 
@@ -11,7 +10,7 @@
 }
 
 .questions_grid {
-    margin-top: 55px;
+    margin-top: 28px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -20,10 +19,9 @@
 }
 
 .question {
-    max-height: 100vh;
     background-color: var(--elementcolor);
-    padding: 18px 20px;
-    border-radius: 29px;
+    padding: 13px 16px;
+    border-radius: 16px;
     cursor: pointer;
     touch-action:auto;
 }
@@ -34,12 +32,13 @@
     list-style: none;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 16px;
-    padding-left: 10px;
+    gap: 10px;
+    padding-left: 0;
+    overflow-wrap: break-word;
 }
 
 .res_block {
-    margin-top: 20px;
+    margin-top: 10px;
 }
 
 .question summary::after {
@@ -53,11 +52,12 @@
     padding: 0;
     text-align: center;
     width: 20px;
+    flex: 0 0 20px;
 }
 
 .question[open] {
     background-color: var(--openelementcolor);
-    border: solid 5px var(--elementcolor );
+    border: solid 1px var(--elementcolor);
 }
 
 .question[open] summary::after {
@@ -67,6 +67,8 @@
 .question[open] div {
     animation: spoiler 1s;
 }
+
+.question_response { font-weight: normal; line-height: 1.5; text-align: left; overflow-wrap: break-word; }
 
 @keyframes spoiler {
     0%   {opacity: 0;}

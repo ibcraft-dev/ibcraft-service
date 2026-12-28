@@ -31,13 +31,12 @@ function CardBlock() {
                             <Image src={ico_pc} width={55} height={55} alt="pc_ico"/>
                         </div>
                         <ul className={style.context_list}>
-                                <li>Онлайн карта мира SquareMap</li>
-                                <li>Ядро Pufferfish последней версии</li>
-                                <li>Синхронизация с Discord Rich Presence</li>
+                                <li>Оптимизированное ядро Paper</li>
+                                <li>Оптимизированная клиентская сборка Fabric с Sodium и поддержкой шейдеров Iris</li>
+                                <li>Кастомные модели персонажей (CPM)</li>
                                 <li>Свой ресурс-пак сервера с кастомным контентом</li>
                                 <li>Голосовой чат</li>
-                                <li>Плагин CoreProtect для защиты от гриферства и как следствие 
-                                отсутствие приватов</li>
+                                <li>CoreProtect: история изменений и откат последствий гриферства</li>
                         </ul>
                     </div>
                     <div className={style.card}>
