@@ -10,6 +10,7 @@ import icouser from "@static/GkSrQGFXUAA0Ar_.png"
 import Cookies from 'js-cookie';
 import { AUTH_STATE_CHANGED_EVENT, fetchLogout, fetchUser } from "@hooks/hookUser";
 import { User } from "@hooks/IUser";
+import { LogOut, UserRound } from "lucide-react";
 
 
 function Header() {
@@ -95,7 +96,7 @@ function Header() {
                                 <li className={style.list_nav}>
                                     {isAuth ? (
                                         <div className={style.dropdown_content}>
-                                            <Link href="/profile" className={style.user_btn}>
+                                            <Link href="/profile" className={style.user_btn} aria-label={`Профиль ${user?.name || "игрока"}`}>
                                                 {user?.avatarIco ? (
                                                     <img
                                                         src={process.env.NEXT_PUBLIC_SERVER_URL_HTTP + user.avatarIco}
@@ -105,11 +106,11 @@ function Header() {
                                                 ) : (
                                                     <Image src={icouser} alt="user" className={style.userIco} />
                                                 )}
+                                                <span className={style.userNameLabel}>{user?.name || "Игрок"}</span>
                                             </Link>
                                             <div className={style.header_dropdown}>
-                                                <p className={style.username}>{user?.name}</p>
-                                                <Link href="/profile">Профиль</Link>
-                                                <button type="button" onClick={logout}>Выход</button>
+                                                <Link href="/profile"><span className={style.dropdownIcon} aria-hidden="true"><UserRound size={15} strokeWidth={2.2} /></span>Профиль</Link>
+                                                <button type="button" onClick={logout}><span className={style.dropdownIcon} aria-hidden="true"><LogOut size={15} strokeWidth={2.2} /></span>Выход</button>
                                             </div>
                                         </div>
                                     ) : (

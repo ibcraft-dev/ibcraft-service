@@ -71,7 +71,7 @@ export default function FormPass() {
 
     
     return (
-            <>
+            <div className={style.applicationPage}>
             <div className={style.title}>
                 <svg xmlns="http://www.w3.org/2000/svg"  version="1.1" x="0px" y="0px" viewBox="0 0 100 125" enableBackground="new 0 0 100 100" fill="green" className={style.creeper}>
                     <polygon points="37.019,70.467 29.104,65.902 29.104,80.182 37.019,84.745 "/>
@@ -88,11 +88,22 @@ export default function FormPass() {
                     <polygon points="37.77,38.88 46.683,44.02 46.683,44.02 50.395,46.167 50.395,26.738 33.566,17.024 33.566,36.443 37.77,38.879 "/>
                     <polygon points="64.749,89.896 72.663,85.322 72.663,71.044 64.749,75.618 "/>
                 </svg>
-                <h1>Получение бесплатной проходки на сервер IB-CRAFT</h1>
-                <p>Для получения проходки на сервер IB-CRAFT вам необходимо заполнить анкету</p>
-                <p><span className={style.animated_gradient}>Получить проходку на сервер можно только с 13 лет!</span></p>
+                <div className={style.title_content}>
+                    <p className={style.eyebrow}>IB-CRAFT · АНКЕТА НА ПРОХОДКУ</p>
+                    <h1>Получение бесплатной проходки на сервер IB-CRAFT</h1>
+                    <p className={style.title_lead}>Для получения проходки на сервер IB-CRAFT вам необходимо заполнить анкету</p>
+                    <p className={style.age_notice}><span className={style.animated_gradient}>Получить проходку на сервер можно только с 13 лет!</span></p>
+                </div>
             </div>
             <div className={style.form_block} >
+                <section className={style.form_section}>
+                    <div className={style.section_heading}>
+                        <span>01</span>
+                        <div>
+                            <h2>Основная информация</h2>
+                            <p>Заполните несколько коротких полей о себе.</p>
+                        </div>
+                    </div>
                 <div className={style.from_data_age}>
                     <div className={style.inputs_age}>
                         <p className={style.placeholder_input}>Ваш возраст</p>
@@ -107,6 +118,15 @@ export default function FormPass() {
                         <p className={style.discripton}>Укажите, сколька лет вы играете Minecraft</p>
                     </div>
                 </div>
+                </section>
+                <section className={style.form_section}>
+                    <div className={style.section_heading}>
+                        <span>02</span>
+                        <div>
+                            <h2>О сервере</h2>
+                            <p>Ответьте на вопросы, чтобы мы лучше вас узнали.</p>
+                        </div>
+                    </div>
                 <div className={style.from_checkboxs}>
                     <div className={style.context_check}>
                         <p className={style.placeholder_input}>Вы ознакомлены с правилами сервера?</p>
@@ -185,6 +205,15 @@ export default function FormPass() {
                         </div>
                     </div>
                 </div>
+                </section>
+                <section className={style.form_section}>
+                    <div className={style.section_heading}>
+                        <span>03</span>
+                        <div>
+                            <h2>Ваш игровой опыт</h2>
+                            <p>Оцените свои навыки по десятибалльной шкале.</p>
+                        </div>
+                    </div>
                 <div className={style.slide_container}>
                     <div className={style.slide_block}>
                         <p className={style.placeholder_input}>Вы хорошо строите?</p>
@@ -203,18 +232,28 @@ export default function FormPass() {
                         </p>
                     </div>
                 </div>
+                </section>
+                <section className={`${style.form_section} ${style.about_section}`}>
+                    <div className={style.section_heading}>
+                        <span>04</span>
+                        <div>
+                            <h2>Ваши планы</h2>
+                            <p>Расскажите, каким вы видите своё время на сервере.</p>
+                        </div>
+                    </div>
                 <div className={style.about_me}>
                     <p className={style.placeholder_input}>Чем вы планируете заниматься на нашем сервере?</p>
                     <textarea className={style.textarea}  name="discription" onChange={(e) => {setDiscription(e.target.value)}} />
                     <p className={style.discripton}>Напишите, чем вы будете заниматься играя на нашем сервере, какие у вас цели, планы или идеи</p>
                 </div>
+                </section>
                 <div className={style.buttons}>
                     <SubmitButton onClick={handleSubmit} disabled={false} loading={false} icon={""} href="#!">
                         <p>Отправить заявку</p>
                     </SubmitButton>
                 </div>
             </div>
-        </>
+        </div>
 
     )
 
