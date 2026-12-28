@@ -6,7 +6,7 @@ Backend на ASP.NET Core 8 + PostgreSQL и frontend на Next.js.
 
 Для разработки удобнее использовать `docker-compose.dev.yml`: он поднимает PostgreSQL, backend через `dotnet watch` и frontend через `npm run dev`.
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml up --build
 ```
 
@@ -19,19 +19,23 @@ docker compose -f docker-compose.dev.yml up --build
 
 Остановить контейнеры:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml down
 ```
 
 Остановить и удалить dev-volume с базой:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml down -v
 ```
 
 ## Настройка внешней авторизации
 
 Скопируй `.env.dev.example` в `.env.dev` и заполни ключи провайдеров:
+
+```bash
+cp .env.dev.example .env.dev
+```
 
 ```text
 Authentication__Google__ClientId=
@@ -105,7 +109,7 @@ NEXT_PUBLIC_TELEGRAM_BOT_USERNAME=
 
 Пример:
 
-```powershell
+```bash
 ngrok http 3000
 ngrok http 8080
 ```
@@ -126,7 +130,7 @@ your-frontend.ngrok-free.dev
 
 После смены `.env.dev` перезапусти dev-контейнеры:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml up --build
 ```
 
@@ -138,35 +142,35 @@ docker compose -f docker-compose.dev.yml up --build
 
 ### Если запущен `docker-compose.dev.yml`
 
-```powershell
-docker compose -f docker-compose.dev.yml exec backend_ibcraft dotnet run --project ibcraftservice/ibcraft.API.csproj -- --create-admin --email admin@example.com --password "Dragofoxcute1!" --nickname admin
+```bash
+docker compose -f docker-compose.dev.yml exec backend_ibcraft dotnet run --project ./ibcraftservice/ibcraft.API.csproj -- --create-admin --email admin@example.com --password 'Dragofoxcute1!' --nickname admin
 ```
 
 Можно через переменные окружения:
 
-```powershell
-docker compose -f docker-compose.dev.yml exec `
-  -e ADMIN_EMAIL=admin@example.com `
-  -e ADMIN_PASSWORD="Dragofoxcute1!" `
-  -e ADMIN_NICKNAME=admin `
-  backend_ibcraft dotnet run --project ibcraftservice/ibcraft.API.csproj -- --create-admin
+```bash
+docker compose -f docker-compose.dev.yml exec \
+  -e ADMIN_EMAIL=admin@example.com \
+  -e 'ADMIN_PASSWORD=Dragofoxcute1!' \
+  -e ADMIN_NICKNAME=admin \
+  backend_ibcraft dotnet run --project ./ibcraftservice/ibcraft.API.csproj -- --create-admin
 ```
 
 ### Если запущен обычный `docker-compose.yml`
 
 В production-образе опубликованный dll запускается как `ibcraftservice.dll`.
 
-```powershell
-docker compose exec backend_ibcraft dotnet ibcraftservice.dll --create-admin --email admin@example.com --password "Dragofoxcute1!" --nickname admin
+```bash
+docker compose exec backend_ibcraft dotnet ibcraftservice.dll --create-admin --email admin@example.com --password 'Dragofoxcute1!' --nickname admin
 ```
 
 Через переменные окружения:
 
-```powershell
-docker compose exec `
-  -e ADMIN_EMAIL=admin@example.com `
-  -e ADMIN_PASSWORD="Dragofoxcute1!" `
-  -e ADMIN_NICKNAME=admin `
+```bash
+docker compose exec \
+  -e ADMIN_EMAIL=admin@example.com \
+  -e 'ADMIN_PASSWORD=Dragofoxcute1!' \
+  -e ADMIN_NICKNAME=admin \
   backend_ibcraft dotnet ibcraftservice.dll --create-admin
 ```
 
@@ -190,20 +194,20 @@ http://localhost:3000/admin/login
 
 Укажи строку подключения в `ibcraftservice/appsettings.json` или через переменную окружения:
 
-```powershell
-$env:ConnectionStrings__IbCraftDbContext="Host=localhost;Port=5432;Username=postgres;Password=dragondev;Database=ibcraftdata;Include Error Detail=True;"
+```bash
+export ConnectionStrings__IbCraftDbContext='Host=localhost;Port=5432;Username=postgres;Password=dragondev;Database=ibcraftdata;Include Error Detail=True;'
 ```
 
 Применить миграции:
 
-```powershell
-dotnet ef database update -s .\ibcraftservice\ -p .\Ibcraft.DataAccess\
+```bash
+dotnet ef database update -s ./ibcraftservice/ -p ./Ibcraft.DataAccess/
 ```
 
 Запустить backend:
 
-```powershell
-dotnet run --project .\ibcraftservice\ibcraft.API.csproj -- --migrate
+```bash
+dotnet run --project ./ibcraftservice/ibcraft.API.csproj -- --migrate
 ```
 
 Backend будет доступен на порту из профиля/настроек. Для локальной разработки обычно используется:
@@ -214,18 +218,18 @@ http://localhost:8080
 
 Создать админа без Docker:
 
-```powershell
-dotnet run --project .\ibcraftservice\ibcraft.API.csproj -- --create-admin --email admin@example.com --password "Dragofoxcute1!" --nickname admin
+```bash
+dotnet run --project ./ibcraftservice/ibcraft.API.csproj -- --create-admin --email admin@example.com --password 'Dragofoxcute1!' --nickname admin
 ```
 
 ### Frontend
 
 В отдельном терминале:
 
-```powershell
-cd .\Ibcraft.UI
+```bash
+cd ./Ibcraft.UI
 npm install
-$env:NEXT_PUBLIC_SERVER_URL_HTTP="http://localhost:8080"
+export NEXT_PUBLIC_SERVER_URL_HTTP=http://localhost:8080
 npm run dev
 ```
 
@@ -239,45 +243,45 @@ http://localhost:3000
 
 Создать новую миграцию:
 
-```powershell
-dotnet ef migrations add <MigrationName> -s .\ibcraftservice\ -p .\Ibcraft.DataAccess\
+```bash
+dotnet ef migrations add <MigrationName> -s ./ibcraftservice/ -p ./Ibcraft.DataAccess/
 ```
 
 Применить миграции:
 
-```powershell
-dotnet ef database update -s .\ibcraftservice\ -p .\Ibcraft.DataAccess\
+```bash
+dotnet ef database update -s ./ibcraftservice/ -p ./Ibcraft.DataAccess/
 ```
 
 ## Полезные Docker-команды
 
 Посмотреть запущенные сервисы:
 
-```powershell
+```bash
 docker compose ps
 docker compose -f docker-compose.dev.yml ps
 ```
 
 Логи backend:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml logs -f backend_ibcraft
 ```
 
 Логи frontend:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml logs -f frontend_ibcraft
 ```
 
 Открыть shell backend-контейнера:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml exec backend_ibcraft sh
 ```
 
 Открыть psql в контейнере PostgreSQL:
 
-```powershell
+```bash
 docker compose -f docker-compose.dev.yml exec db_ibcraft psql -U postgres -d ibcraftdata
 ```

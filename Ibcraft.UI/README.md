@@ -25,7 +25,7 @@
 
 ## Getting Started
 
-Запуск dev сервер, перед тем как запускать нужно скачать зависимости `npm i`:
+Запуск dev-сервера. Перед запуском установи зависимости командой `npm install`:
 
 ```bash
 npm run dev
@@ -122,4 +122,4 @@ services:
     restart: always
 ```
 
-3. Выполнить `docker-compose up -d` или `docker compose up -d`
+3. Выполнить `docker compose up -d`
