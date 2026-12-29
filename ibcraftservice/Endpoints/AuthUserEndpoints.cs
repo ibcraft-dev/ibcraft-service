@@ -24,7 +24,8 @@ public static class AuthUserEndpoints
         group.MapPost("logout", Logout);
         group.MapGet("get-me", GetMe).RequireAuthorization();
         group.MapPut("nikname-update", UpdateNikname).RequireAuthorization();
-        group.MapPut("update-avatar", UpdateAvatar).RequireAuthorization().DisableAntiforgery();
+        group.MapPut("update-avatar", UpdateAvatar).RequireAuthorization().DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(AvatarFile.MaxBytes + 65536));
         group.MapPost("refresh", ResetRefreshToken);
         group.MapDelete("delete-user", DeleteUser).RequireAuthorization();
         group.MapGet("/google", authAccountGoogle);
@@ -38,77 +39,85 @@ public static class AuthUserEndpoints
 
     private static async Task<IResult> authAccountGoogle(
         [FromQuery] string returnUrl,
+        IConfiguration config,
         [FromServices] IAuthenticationSchemeProvider schemes)
     {
         if (await schemes.GetSchemeAsync("Google") is null)
         {
-            return Results.Redirect("/login?error=google_not_configured");
+            return Results.Redirect("/auth/login?error=google_not_configured");
         }
 
         
         var props = new AuthenticationProperties
         {
-            RedirectUri = $"/api/auth/google/callback?returnUrl={Uri.EscapeDataString(returnUrl)}"
+            RedirectUri = $"/api/auth/google/callback?returnUrl={Uri.EscapeDataString(LoginDestination.Resolve(returnUrl, config))}"
         };
 
+        props.Items["ib:provider"] = "Google";
         return Results.Challenge(props, new[] { "Google" });
     }
 
     private static async Task<IResult> callbackGoogle( 
         [FromQuery] string returnUrl,
         HttpContext context,
-        IAccountService accountService)
+        IAccountService accountService,
+        IConfiguration configuration)
     {
         var result = await context.AuthenticateAsync("External");
+        await context.SignOutAsync("External");
 
-        if (!result.Succeeded || result.Principal == null)
+        if (!result.Succeeded || result.Principal == null || result.Properties?.GetString("ib:provider") != "Google")
         {
-           return Results.Redirect("/login?error=external_login_failed");
+           return Results.Redirect("/auth/login?error=external_login_failed");
         }
 
         await accountService.LoginWithGoogleAsync(result.Principal);
-        await context.SignOutAsync("External");
-
-        return Results.Redirect(returnUrl);
+        return Results.Redirect(LoginDestination.Resolve(returnUrl, configuration));
     }
 
     private static async Task<IResult> authAccountDiscord(
         [FromQuery] string returnUrl,
+        IConfiguration config,
         [FromServices] IAuthenticationSchemeProvider schemes)
     {
         if (await schemes.GetSchemeAsync("Discord") is null)
         {
-            return Results.Redirect("/login?error=discord_not_configured");
+            return Results.Redirect("/auth/login?error=discord_not_configured");
         }
 
         var props = new AuthenticationProperties
         {
-            RedirectUri = $"/api/auth/discord/callback?returnUrl={Uri.EscapeDataString(returnUrl)}"
+            RedirectUri = $"/api/auth/discord/callback?returnUrl={Uri.EscapeDataString(LoginDestination.Resolve(returnUrl, config))}"
         };
 
+        props.Items["ib:provider"] = "Discord";
         return Results.Challenge(props, new[] { "Discord" });
     }
 
     private static async Task<IResult> callbackDiscord(
         [FromQuery] string returnUrl,
         HttpContext context,
-        IAccountService accountService)
+        IAccountService accountService,
+        IConfiguration configuration)
     {
         var result = await context.AuthenticateAsync("External");
+        await context.SignOutAsync("External");
 
-        if (!result.Succeeded || result.Principal == null)
+        if (!result.Succeeded || result.Principal == null || result.Properties?.GetString("ib:provider") != "Discord")
         {
-            return Results.Redirect("/login?error=external_login_failed");
+            return Results.Redirect("/auth/login?error=external_login_failed");
         }
 
         var providerKey = result.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (string.IsNullOrWhiteSpace(providerKey))
         {
-            return Results.Redirect("/login?error=external_login_failed");
+            return Results.Redirect("/auth/login?error=external_login_failed");
         }
 
-        var email = result.Principal.FindFirstValue(ClaimTypes.Email);
+        var email = bool.TryParse(result.Principal.FindFirstValue("urn:discord:verified"), out var verified) && verified
+            ? result.Principal.FindFirstValue(ClaimTypes.Email)
+            : null;
         var username = result.Principal.FindFirstValue(ClaimTypes.Name);
         var avatarHash = result.Principal.FindFirstValue("urn:discord:avatar");
         var avatarUrl = string.IsNullOrWhiteSpace(avatarHash)
@@ -116,9 +125,7 @@ public static class AuthUserEndpoints
             : $"https://cdn.discordapp.com/avatars/{providerKey}/{avatarHash}.png";
 
         await accountService.LoginWithExternalAsync("Discord", providerKey, email, username, avatarUrl);
-        await context.SignOutAsync("External");
-
-        return Results.Redirect(returnUrl);
+        return Results.Redirect(LoginDestination.Resolve(returnUrl, configuration));
     }
 
     private static async Task<IResult> callbackTelegram(
@@ -131,7 +138,7 @@ public static class AuthUserEndpoints
 
         if (string.IsNullOrWhiteSpace(botToken))
         {
-            return Results.Redirect("/login?error=telegram_not_configured");
+            return Results.Redirect("/auth/login?error=telegram_not_configured");
         }
 
         var authData = context.Request.Query
@@ -140,7 +147,7 @@ public static class AuthUserEndpoints
 
         if (!IsValidTelegramAuthData(authData, botToken, configuration))
         {
-            return Results.Redirect("/login?error=telegram_auth_failed");
+            return Results.Redirect("/auth/login?error=telegram_auth_failed");
         }
 
         var providerKey = authData["id"];
@@ -158,7 +165,7 @@ public static class AuthUserEndpoints
             string.IsNullOrWhiteSpace(username) ? displayName : username,
             avatarUrl);
 
-        return Results.Redirect(returnUrl);
+        return Results.Redirect(LoginDestination.Resolve(returnUrl, configuration));
     }
 
     private static bool IsValidTelegramAuthData(
@@ -177,9 +184,8 @@ public static class AuthUserEndpoints
         }
 
         var maxAgeMinutes = configuration.GetValue("Authentication:Telegram:MaxAuthAgeMinutes", 1440);
-        var authDate = DateTimeOffset.FromUnixTimeSeconds(authDateUnix);
-
-        if (DateTimeOffset.UtcNow - authDate > TimeSpan.FromMinutes(maxAgeMinutes))
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (authDateUnix > now + 60 || authDateUnix < now - maxAgeMinutes * 60L)
         {
             return false;
         }
@@ -200,15 +206,19 @@ public static class AuthUserEndpoints
             Encoding.UTF8.GetBytes(receivedHash.ToLowerInvariant()));
     }
 
-     private static IResult DeleteUser()
-        {
-            return Results.Ok();
-        }
+        private static IResult DeleteUser() => Results.StatusCode(StatusCodes.Status501NotImplemented);
 
 
-        private static IResult Logout(HttpContext context)
+        internal static async Task<IResult> Logout(HttpContext context, IUserRepository repository, UserManager<UserEntity> users)
         {
             DeleteAuthCookies(context);
+            var token = context.Request.Cookies["REFRESH_TOKEN"];
+            if (!string.IsNullOrEmpty(token) && await repository.GetUserByRefreshTokenAsync(token) is { } user)
+            {
+                user.RefreshToken = string.Empty;
+                user.TokenExpiration = null;
+                if (!(await users.UpdateAsync(user)).Succeeded) return Results.Conflict();
+            }
             return Results.Ok();
         }
 
@@ -316,18 +326,14 @@ public static class AuthUserEndpoints
                 return Results.Unauthorized();
             }
 
-            if (file.Length == 0)
-            {
-                return Results.BadRequest("File cannot be empty.");
-            }
+            if (file.Length is <= 0 or > AvatarFile.MaxBytes)
+                return Results.BadRequest("Размер файла должен быть от 1 байта до 5 МБ.");
 
-            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-            var allowedExtensions = new HashSet<string> { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
-
-            if (!allowedExtensions.Contains(extension))
-            {
-                return Results.BadRequest("Unsupported image format.");
-            }
+            await using var input = file.OpenReadStream();
+            var header = new byte[12];
+            if (await input.ReadAtLeastAsync(header, header.Length, false, context.RequestAborted) != header.Length ||
+                !AvatarFile.TryGetExtension(header, file.ContentType, out var extension))
+                return Results.BadRequest("Ожидается JPEG, PNG, GIF или WebP.");
 
             var avatarsPath = Path.Combine(environment.ContentRootPath, "static", "avatars");
             Directory.CreateDirectory(avatarsPath);
@@ -335,15 +341,25 @@ public static class AuthUserEndpoints
             var fileName = $"{userId.Value:N}-{Guid.NewGuid():N}{extension}";
             var filePath = Path.Combine(avatarsPath, fileName);
 
-            await using (var stream = File.Create(filePath))
-            {
-                await file.CopyToAsync(stream);
-            }
-
             var avatarUrl = $"/static/avatars/{fileName}";
-            await userRepository.UpdateAvatarUrl(userId.Value, avatarUrl);
-
-            return Results.Ok(new { avatarIco = avatarUrl });
+            var temporary = filePath + ".partial";
+            var saved = false;
+            try
+            {
+                await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    await output.WriteAsync(header, context.RequestAborted);
+                    await input.CopyToAsync(output, context.RequestAborted);
+                }
+                File.Move(temporary, filePath);
+                saved = await userRepository.UpdateAvatarUrl(userId.Value, avatarUrl);
+                return saved ? Results.Ok(new { avatarIco = avatarUrl }) : Results.Unauthorized();
+            }
+            finally
+            {
+                File.Delete(temporary);
+                if (!saved) File.Delete(filePath);
+            }
         }
 
         private static Guid? GetCurrentUserId(HttpContext context)
@@ -356,6 +372,8 @@ public static class AuthUserEndpoints
 
         private static async Task<IResult> Login([FromBody] LoginRequest request, IAccountService accountService)
         {
+            if (string.IsNullOrWhiteSpace(request.Nikname) || string.IsNullOrWhiteSpace(request.Password))
+                return Results.Unauthorized();
             await accountService.LoginAsync(request);
             return Results.Ok();
         }
@@ -373,6 +391,6 @@ public static class AuthUserEndpoints
             return Results.Ok();
         }
 
-        private record UpdateNiknameRequest(string NewNikname);
+        public sealed record UpdateNiknameRequest(string NewNikname);
 
 }

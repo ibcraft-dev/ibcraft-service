@@ -52,6 +52,8 @@ namespace ibcraft.API.Extensions
             })
             .AddCookie("External", options =>
             {
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+                options.SlidingExpiration = false;
                 options.Cookie.SameSite = oauthSameSite;
                 options.Cookie.SecurePolicy = secureCookiePolicy;
             });
@@ -99,6 +101,7 @@ namespace ibcraft.API.Extensions
                         options.ClaimActions.MapJsonKey(ClaimTypes.Name, "username");
                         options.ClaimActions.MapJsonKey(ClaimTypes.Email, "email");
                         options.ClaimActions.MapJsonKey("urn:discord:avatar", "avatar");
+                        options.ClaimActions.MapJsonKey("urn:discord:verified", "verified");
 
                         options.CorrelationCookie.SameSite = oauthSameSite;
                         options.CorrelationCookie.SecurePolicy = secureCookiePolicy;
@@ -143,6 +146,15 @@ namespace ibcraft.API.Extensions
 
                 options.Events = new JwtBearerEvents
                 {
+                    OnTokenValidated = async context =>
+                    {
+                        var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<UserEntity>>();
+                        var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                        var user = Guid.TryParse(id, out var key) ? await users.FindByIdAsync(key.ToString()) : null;
+                        if (user == null || await users.IsLockedOutAsync(user) ||
+                            context.Principal?.FindFirstValue("session_version") != AuthProvider.SessionVersion(user))
+                            context.Fail("Invalid session.");
+                    },
                     OnMessageReceived = context =>
                     {
                         context.Token = context.Request.Cookies["ACCESS_TOKEN"];

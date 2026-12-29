@@ -10,6 +10,8 @@ using Ibcraft.Infrastructure;
 using Ibcraft.Application.Entity;
 using Ibcraft.Application.Service;
 using Ibcraft.Core.Requests;
+using Ibcraft.Core.Exceptions;
+using Microsoft.Extensions.Configuration;
 using Ibcraft.DataAccess;
 using Ibcraft.DataAccess.Repositories;
 using ibcraft.API.Endpoints;
@@ -55,14 +57,18 @@ public sealed class AdminApiTests : IAsyncLifetime
         services.AddSingleton<IAuthProvider, TestTokens>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IQuestionnaireRepository, QuestionnaireRepository>();
         services.AddScoped<IQuestionnaireService, QuestionnaireService>();
         services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
         services.AddAdminAuthorization();
         app = builder.Build();
+        app.UseApiSafety(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "https://app.example.test" });
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapGroup("/api").MapAdminEndpoints();
+        app.MapGroup("/api").MapAuthUserEndpoints();
         app.MapGroup("/api").MapQuestionnaireEndpoints();
     }
 
@@ -445,6 +451,170 @@ public sealed class AdminApiTests : IAsyncLifetime
         Assert.Equal(4, records.Count);
         Assert.All(records, u => Assert.InRange(u.Created_at, start, DateTime.UtcNow));
         Assert.All(records.Where(u => u.Nikname != "Player"), u => Assert.Null(u.Nikname));
+    }
+
+    [Theory]
+    [InlineData("/profile/nickname?returnUrl=%2Fprofile%2Fget-pass", "/profile/nickname?returnUrl=%2Fprofile%2Fget-pass")]
+    [InlineData("https://app.example.test/admin/home", "https://app.example.test/admin/home")]
+    [InlineData("https://app.example.test.other.test/admin/home", "/admin/home")]
+    [InlineData("https://other.test/", "/")]
+    [InlineData("//other.test", "/profile")]
+    [InlineData("/profile/nickname?returnUrl=https://other.test", "/profile")]
+    [InlineData("data:text/plain,test", "/profile")]
+    public void ReturnsOnlyAppDestinations(string target, string expected)
+    {
+        var config = new ConfigurationManager { ["Clientaddress"] = "https://app.example.test/" };
+        Assert.Equal(expected, LoginDestination.Resolve(target, config));
+    }
+
+    [Fact]
+    public async Task ExternalLoginRequiresExistingBindingAndHonorsBan()
+    {
+        var existing = await Create(AdminRole);
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var accounts = services.GetRequiredService<IAccountService>();
+        var users = services.GetRequiredService<UserManager<UserEntity>>();
+        var key = Guid.NewGuid().ToString("N");
+        Task Login() => accounts.LoginWithExternalAsync("Discord", key, existing.Email, "Test", null);
+        await Assert.ThrowsAsync<ExternalLoginProviderException>(Login);
+        Assert.Null(await users.FindByLoginAsync("Discord", key));
+        var user = (await users.FindByIdAsync(existing.Id.ToString()))!;
+        Assert.True((await users.AddLoginAsync(user, new UserLoginInfo("Discord", key, "Discord"))).Succeeded);
+        await Login();
+        Assert.NotEmpty(user.RefreshToken);
+        Assert.True((await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddDays(1))).Succeeded);
+        await Assert.ThrowsAsync<ExternalLoginProviderException>(Login);
+        await Assert.ThrowsAsync<RefreshTokenException>(() => accounts.RefreshTokenAsync(user.RefreshToken));
+        await Assert.ThrowsAsync<LoginFailedException>(() => accounts.LoginAsync(new(user.Nikname!, password)));
+    }
+
+    [Fact]
+    public async Task RegistrationEnforcesPasswordAndSafeErrors()
+    {
+        const string email = "fixture@example.test";
+        foreach (var input in new[] { new RegisterRequest("Player", "abc", "abc", email),
+            new RegisterRequest("Player", password, "mismatch", email) })
+        {
+            var response = await client.PostAsJsonAsync("/api/auth/register", input);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.DoesNotContain(email, await response.Content.ReadAsStringAsync());
+        }
+        var ok = new RegisterRequest("Player", password, password, email);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/register", ok)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/auth/register", ok)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/auth/refresh", null)).StatusCode);
+        client.DefaultRequestHeaders.Add("Origin", "https://other.test");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AvatarRejectsUnexpectedBytesBeforeWriting()
+    {
+        await Create(UserRole, true);
+        using var data = new MultipartFormDataContent();
+        using var body = new ByteArrayContent("invalid image data"u8.ToArray());
+        body.Headers.ContentType = new("image/png");
+        data.Add(body, "file", "image.png");
+        var response = await client.PutAsync("/api/auth/update-avatar", data);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(AvatarFile.TryGetExtension("GIF89a"u8, "image/gif", out var ext));
+        Assert.Equal(".gif", ext);
+        Assert.False(AvatarFile.TryGetExtension("GIF89a"u8, "image/jpeg", out _));
+    }
+
+    [Theory]
+    [InlineData("ban")]
+    [InlineData("password")]
+    public async Task StaffActionsRevokeExistingSessions(string action)
+    {
+        await Create(AdminRole, true);
+        var user = await Create(UserRole);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        var target = await db.Users.FindAsync(user.Id);
+        target!.RefreshToken = Guid.NewGuid().ToString();
+        target.TokenExpiration = DateTime.UtcNow.AddDays(1);
+        await db.SaveChangesAsync();
+        var previous = AuthProvider.SessionVersion(target);
+        var url = Api + "users/" + user.Id + "/" + action;
+        var response = action == "ban"
+            ? await client.PatchAsJsonAsync(url, new { isBanned = true })
+            : await client.PatchAsJsonAsync(url, new { password, confirmPassword = password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await db.Entry(target).ReloadAsync();
+        Assert.Empty(target.RefreshToken);
+        Assert.Null(target.TokenExpiration);
+        Assert.NotEqual(previous, AuthProvider.SessionVersion(target));
+    }
+
+    [Fact]
+    public async Task RealJwtStopsWorkingAfterPasswordReset()
+    {
+        var admin = await Create(AdminRole, true);
+        var cfg = new ConfigurationManager
+        {
+            ["AuthOption:SecretKey"] = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+            ["AuthOption:Issuer"] = "https://api.example.test",
+            ["AuthOption:Audience"] = "https://app.example.test",
+            ["AuthOption:ExpiresHours"] = "10"
+        };
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Testing", ContentRootPath = AppContext.BaseDirectory
+        });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseTestServer();
+        var services = builder.Services;
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        services.AddDbContext<IbCraftDbContext>(o => o.UseSqlite(connection));
+        services.AddIdentityCore<UserEntity>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<IbCraftDbContext>().AddDefaultTokenProviders();
+        services.AddApiAuthentication(cfg);
+        services.AddHttpContextAccessor();
+        services.AddScoped<IAuthProvider, AuthProvider>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        await using var jwtApp = builder.Build();
+        jwtApp.UseAuthentication();
+        jwtApp.UseAuthorization();
+        jwtApp.MapGroup("/api").MapAdminEndpoints();
+        await jwtApp.StartAsync();
+        using var http = jwtApp.GetTestClient();
+        var login = await http.PostAsJsonAsync(Api + "login", new { admin.Email, password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        http.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(Api + "me")).StatusCode);
+        var changed = await client.PatchAsJsonAsync(Api + "users/" + admin.Id + "/password",
+            new { password, confirmPassword = password });
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Api + "me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task LogoutRevokesRefreshAndRejectsReplay()
+    {
+        var user = await Create(UserRole);
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(user.Nikname!, password));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        var token = await db.Users.Where(u => u.Id == user.Id).Select(u => u.RefreshToken).SingleAsync();
+        Assert.NotEmpty(token);
+        client.DefaultRequestHeaders.Add("Cookie", "REFRESH_TOKEN=" + token);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/auth/refresh", null)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("//host.example.test")]
+    [InlineData("/\\host.example.test")]
+    [InlineData("https://user@host.example.test")]
+    public async Task SocialLinkRejectsAmbiguousAddresses(string telegramUrl)
+    {
+        await Create(AdminRole, true);
+        var response = await client.PutAsJsonAsync(Api + "settings/social",
+            new { telegramUrl, discordUrl = "/discord", minecraftVersion = "26.2" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private sealed class TestTokens : IAuthProvider

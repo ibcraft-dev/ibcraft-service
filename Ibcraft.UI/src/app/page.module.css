@@ -224,7 +224,9 @@
   object-fit: contain;
 }
 .characters .moderatorSkin {
-  height: clamp(145px, 15vw, 280px);
+  height: clamp(132px, 13.6vw, 254px);
+  max-width: 41%;
+  transform: translateX(8%);
 }
 .aboutLinks,
 .outlineButton {

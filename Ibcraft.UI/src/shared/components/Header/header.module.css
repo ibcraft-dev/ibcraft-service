@@ -92,8 +92,8 @@
 .logout span {
   display: none;
 }
-.drawer[data-side] {
-  width: min(22rem, 100% - 24px);
+.drawer {
+  --drawer-width: 28rem;
 }
 .drawer h2 {
   margin: 4px 44px 20px 4px;

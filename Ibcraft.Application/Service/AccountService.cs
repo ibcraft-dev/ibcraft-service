@@ -26,6 +26,13 @@ namespace Ibcraft.Application.Service
 
         public async Task RegisterAsync(RegisterRequest registerRequest)
         {
+            if (string.IsNullOrWhiteSpace(registerRequest.Nikname) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(registerRequest.Nikname, @"\A[A-Za-z0-9_]{3,16}\z") ||
+                string.IsNullOrWhiteSpace(registerRequest.Email) || registerRequest.Email.Length > 254 ||
+                string.IsNullOrWhiteSpace(registerRequest.Password) || registerRequest.Password.Length > 256 ||
+                registerRequest.Password != registerRequest.ConfirmPassword)
+                throw new RegistrationFailedException(["Invalid registration data."]);
+
             var userNiknameExists = await _userRepository.GetByNikname(registerRequest.Nikname) != null;
             var userEmailExists = await _userManager.FindByEmailAsync(registerRequest.Email) != null;
 
@@ -35,8 +42,7 @@ namespace Ibcraft.Application.Service
                 throw new UserAlreadyExistsExceptionEmail(registerRequest.Email);
 
             var user = UserEntityFactory.Create(registerRequest.Nikname, registerRequest.Email);
-            user.PasswordHash = _userManager.PasswordHasher.HashPassword(user, registerRequest.Password);
-            var result = await _userManager.CreateAsync(user);
+            var result = await _userManager.CreateAsync(user, registerRequest.Password);
             if (!result.Succeeded)
             {
                  throw new RegistrationFailedException(result.Errors.Select(e => e.Description));
@@ -46,24 +52,13 @@ namespace Ibcraft.Application.Service
         public async Task LoginAsync(LoginRequest loginRequest)
         {
             var user = await _userRepository.GetByNikname(loginRequest.Nikname);
-            if (user == null || !await _userManager.CheckPasswordAsync(user, loginRequest.Password))
+            if (user == null || await _userManager.IsLockedOutAsync(user) ||
+                !await _userManager.CheckPasswordAsync(user, loginRequest.Password))
             {
                 throw new LoginFailedException(loginRequest.Nikname);
             }
 
-            var roles = await _userManager.GetRolesAsync(user);
-            var (jwtToken, expiresAtUtc) = _authProvider.GenerateToken(user, roles);
-            var refreshToken = _authProvider.GenerateRefreshToken();
-
-            var refreshTokenExpirationDateInUtc = DateTime.UtcNow.AddDays(7);
-
-            user.RefreshToken = refreshToken;
-            user.TokenExpiration = refreshTokenExpirationDateInUtc;
-
-            await _userManager.UpdateAsync(user);
-
-            _authProvider.WriteAuthTokenAsHttpOnlyCookie("ACCESS_TOKEN", jwtToken, expiresAtUtc);
-            _authProvider.WriteAuthTokenAsHttpOnlyCookie("REFRESH_TOKEN", user.RefreshToken, refreshTokenExpirationDateInUtc);
+            await SignInUserAsync(user);
         }
 
         public async Task RefreshTokenAsync(string? refreshToken)
@@ -80,24 +75,11 @@ namespace Ibcraft.Application.Service
                 throw new RefreshTokenException("Unable to retrieve user for refresh token");
             }
 
-            if (user.TokenExpiration < DateTime.UtcNow)
-            {
-                throw new RefreshTokenException("Refresh token is expired.");
-            }
-            
-            var roles = await _userManager.GetRolesAsync(user);
-            var (jwtToken, expirationDateInUtc) = _authProvider.GenerateToken(user, roles);
-            var refreshTokenValue = _authProvider.GenerateRefreshToken();
+            if (user.TokenExpiration is null || user.TokenExpiration <= DateTime.UtcNow ||
+                await _userManager.IsLockedOutAsync(user))
+                throw new RefreshTokenException("Session expired.");
 
-            var refreshTokenExpirationDateInUtc = DateTime.UtcNow.AddDays(7);
-
-            user.RefreshToken = refreshTokenValue;
-            user.TokenExpiration = refreshTokenExpirationDateInUtc;
-
-            await _userManager.UpdateAsync(user);
-            
-            _authProvider.WriteAuthTokenAsHttpOnlyCookie("ACCESS_TOKEN", jwtToken, expirationDateInUtc);
-            _authProvider.WriteAuthTokenAsHttpOnlyCookie("REFRESH_TOKEN", user.RefreshToken, refreshTokenExpirationDateInUtc);
+            await SignInUserAsync(user);
         }
 
         public async Task LoginWithGoogleAsync(ClaimsPrincipal? claimsPrincipal)
@@ -137,39 +119,18 @@ namespace Ibcraft.Application.Service
                     ? $"{provider.ToLowerInvariant()}_{providerKey}@external.ibcraft.local"
                     : email.Trim();
 
-                user = await _userManager.FindByEmailAsync(normalizedEmail);
+                // Only a stored provider/key pair proves ownership of an existing account.
+                if (await _userManager.FindByEmailAsync(normalizedEmail) != null)
+                    throw new ExternalLoginProviderException(provider, "Use the original sign-in method.");
 
-                if (user == null)
+                user = new UserEntity
                 {
-                    var userName = CreateExternalUserName(provider, providerKey);
-
-                    user = new UserEntity
-                    {
-                        Nikname = null,
-                        UserName = userName,
-                        Email = normalizedEmail
-                    };
-
-                    if (!string.IsNullOrWhiteSpace(avatarUrl))
-                    {
-                        user.UserAvatar = avatarUrl;
-                    }
-
-                    var createResult = await _userManager.CreateAsync(user);
-
-                    if (!createResult.Succeeded)
-                    {
-                        throw new ExternalLoginProviderException(
-                            provider,
-                            $"Unable to create user: {string.Join(", ",
-                                createResult.Errors.Select(x => x.Description))}");
-                    }
-                }
-                else if (string.IsNullOrWhiteSpace(user.UserAvatar) && !string.IsNullOrWhiteSpace(avatarUrl))
-                {
-                    user.UserAvatar = avatarUrl;
-                    await _userManager.UpdateAsync(user);
-                }
+                    Nikname = null,
+                    UserName = CreateExternalUserName(provider, providerKey),
+                    Email = normalizedEmail
+                };
+                if (!(await _userManager.CreateAsync(user)).Succeeded)
+                    throw new ExternalLoginProviderException(provider, "Unable to create user.");
 
                 var info = new UserLoginInfo(provider, providerKey, provider);
 
@@ -183,18 +144,11 @@ namespace Ibcraft.Application.Service
                             addLoginResult.Errors.Select(x => x.Description))}");
                 }
             }
-            var shouldUpdateUser = false;
+            if (await _userManager.IsLockedOutAsync(user))
+                throw new ExternalLoginProviderException(provider, "Account unavailable.");
 
             if (string.IsNullOrWhiteSpace(user.UserAvatar) && !string.IsNullOrWhiteSpace(avatarUrl))
-            {
                 user.UserAvatar = avatarUrl;
-                shouldUpdateUser = true;
-            }
-
-            if (shouldUpdateUser)
-            {
-                await _userManager.UpdateAsync(user);
-            }
 
             await SignInUserAsync(user);
         }
@@ -221,9 +175,10 @@ namespace Ibcraft.Application.Service
             user.RefreshToken = refreshToken;
             user.TokenExpiration = refreshTokenExpirationDateInUtc;
 
-            await _userManager.UpdateAsync(user);
+            // Never send a new cookie if another request won the refresh race.
+            if (!(await _userManager.UpdateAsync(user)).Succeeded)
+                throw new RefreshTokenException("Session changed.");
 
-            
             _authProvider.WriteAuthTokenAsHttpOnlyCookie("ACCESS_TOKEN", jwtToken, expirationDateInUtc);
             _authProvider.WriteAuthTokenAsHttpOnlyCookie("REFRESH_TOKEN", user.RefreshToken, refreshTokenExpirationDateInUtc);
         }

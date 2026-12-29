@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import lock from "@static/3d-lock.png";
 import style from "./auth.module.css";
 import { discordAuth, googleAuth } from "@hooks/hookUser";
@@ -14,9 +14,11 @@ function getNicknameReturnUrl() {
 }
 
 function LoginBlock() {
+    const [loginError, setLoginError] = useState(false);
     const telegramWidgetRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        setLoginError(new URLSearchParams(window.location.search).has("error"));
         const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
 
         if (!telegramWidgetRef.current || !botUsername) {
@@ -50,6 +52,11 @@ function LoginBlock() {
                 <Image className={style.lock_img} src={lock} alt="" />
                 <h1 className={style.media_text}>Авторизация</h1>
             </div>
+            {loginError && (
+                <p role="alert">
+                    Войти не удалось. Если у вас уже есть аккаунт, выберите тот же способ входа, что и при регистрации.
+                </p>
+            )}
             <PrivacyNotice />
             <div className={style.buttons}>
                 <div className={style.group_auth_btn}>

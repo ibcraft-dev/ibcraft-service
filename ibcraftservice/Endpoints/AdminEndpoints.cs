@@ -23,7 +23,7 @@ public static class AdminEndpoints
         var publicGroup = builder.MapGroup("/site/");
 
         group.MapPost("login", Login);
-        group.MapPost("logout", Logout);
+        group.MapPost("logout", AuthUserEndpoints.Logout);
         group.MapGet("me", Me).RequireAuthorization("AdminOnly");
         group.MapGet("users", Users).RequireAuthorization("AdminOnly");
         group.MapPut("users/{id:guid}", UpdateUser).RequireAuthorization("AdministratorOnly");
@@ -47,6 +47,8 @@ public static class AdminEndpoints
         [FromServices] UserManager<UserEntity> userManager,
         [FromServices] IAuthProvider authProvider)
     {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+            return Results.Unauthorized();
         var user = await userManager.FindByEmailAsync(request.Email);
 
         if (user is null || await userManager.IsLockedOutAsync(user) || !await userManager.CheckPasswordAsync(user, request.Password))
@@ -100,35 +102,6 @@ public static class AdminEndpoints
             name = user.Nikname ?? user.UserName ?? user.Email,
             roles
         });
-    }
-
-    private static IResult Logout(HttpContext context)
-    {
-        DeleteAuthCookies(context);
-        return Results.Ok();
-    }
-
-    private static void DeleteAuthCookies(HttpContext context)
-    {
-        var isHttps = context.Request.IsHttps;
-        var options = new CookieOptions
-        {
-            Secure = isHttps,
-            SameSite = isHttps ? SameSiteMode.None : SameSiteMode.Lax
-        };
-
-        foreach (var cookieName in new[] { AccessTokenCookieName, "REFRESH_TOKEN" })
-        {
-            foreach (var path in new[] { "/", "/api/auth", "/api/admin" })
-            {
-                context.Response.Cookies.Delete(cookieName, new CookieOptions
-                {
-                    Path = path,
-                    Secure = options.Secure,
-                    SameSite = options.SameSite
-                });
-            }
-        }
     }
 
     private static async Task<IResult> Users(
@@ -238,6 +211,8 @@ public static class AdminEndpoints
                 return Results.BadRequest(new { message = "Пароли должны совпадать." });
             }
 
+            user.RefreshToken = string.Empty;
+            user.TokenExpiration = null;
             var token = await userManager.GeneratePasswordResetTokenAsync(user);
             var result = await userManager.ResetPasswordAsync(user, token, request.Password);
             return result.Succeeded ? Results.Ok() : IdentityError(result);
@@ -251,6 +226,12 @@ public static class AdminEndpoints
             if (!permissions.CanModerate) return Results.Forbid();
             user.LockoutEnabled = true;
             user.LockoutEnd = request.IsBanned ? DateTimeOffset.MaxValue : null;
+            if (request.IsBanned)
+            {
+                user.RefreshToken = string.Empty;
+                user.TokenExpiration = null;
+                user.SecurityStamp = Guid.NewGuid().ToString("N");
+            }
             var update = await userManager.UpdateAsync(user);
             return update.Succeeded ? Results.Ok(ToAdminUserResponse(user, roles, actor)) : IdentityError(update);
         });
@@ -490,12 +471,9 @@ public static class AdminEndpoints
     private static bool IsSafeSocialLink(string value)
     {
         if (value.StartsWith('/'))
-        {
-            return true;
-        }
-
-        return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
-               (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+            return value.Length <= 2048 && !value.StartsWith("//", StringComparison.Ordinal) &&
+                   !value.Contains('\\') && !value.Any(char.IsControl);
+        return IsSafeModpackUrl(value);
     }
 
     private static object ToAdminUserResponse(UserEntity user, IList<string> roles, AccountActor actor)

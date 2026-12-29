@@ -41,11 +41,15 @@ export default function Header() {
             if (active && status === 200 && data) setSocial(data);
         });
         media.addEventListener("change", close);
+        window.addEventListener("pageshow", close);
+        window.addEventListener("popstate", close);
         window.addEventListener(AUTH_STATE_CHANGED_EVENT, loadUser);
         window.addEventListener("focus", loadUser);
         return () => {
             active = false;
             media.removeEventListener("change", close);
+            window.removeEventListener("pageshow", close);
+            window.removeEventListener("popstate", close);
             window.removeEventListener(AUTH_STATE_CHANGED_EVENT, loadUser);
             window.removeEventListener("focus", loadUser);
         };

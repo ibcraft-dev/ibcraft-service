@@ -12,7 +12,6 @@ import ownerSkin from "@static/ib_craft_owner.svg";
 import moderatorSkin from "@static/ib_craft_moderader.svg";
 import userIcon from "@static/user_ico.svg";
 import downloadIcon from "@static/download_ico.svg";
-import BubbleBackground from "@components/EffectComponents/BubbleContainer";
 import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 import { getMinecraftFaq } from "@lib/minecraftFaq";
 
@@ -76,7 +75,6 @@ export default function Home() {
 
     return (
         <main className={styles.page}>
-            <BubbleBackground />
             <section className={styles.hero} aria-labelledby="hero-title">
                 <div className="container">
                     <div className={styles.heroGrid}>

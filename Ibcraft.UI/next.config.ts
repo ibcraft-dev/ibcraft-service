@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  ...(process.env.IBCRAFT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
+  poweredByHeader: false,
   reactStrictMode: false,
   devIndicators: false,
   async rewrites() {

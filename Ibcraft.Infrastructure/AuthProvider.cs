@@ -34,6 +34,7 @@ namespace Ibcraft.Infrastructure
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Name, user.Nikname ?? ""),
+                new Claim("session_version", SessionVersion(user)),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""),
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())
@@ -57,6 +58,9 @@ namespace Ibcraft.Infrastructure
 
             return (jwtToken, expires);
         }
+
+        public static string SessionVersion(UserEntity user) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.SecurityStamp ?? string.Empty)));
 
         public string GenerateRefreshToken()
         {

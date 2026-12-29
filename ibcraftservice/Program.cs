@@ -38,7 +38,8 @@ if (!string.IsNullOrWhiteSpace(clientAddress))
     allowedCorsOrigins.Add(clientAddress.Trim().TrimEnd('/'));
 }
 
-allowedCorsOrigins.Add("http://localhost:3000");
+if (builder.Environment.IsDevelopment())
+    allowedCorsOrigins.Add("http://localhost:3000");
 
 builder.Services.AddCors(opt =>
 {
@@ -48,27 +49,7 @@ builder.Services.AddCors(opt =>
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()
-            .SetIsOriginAllowed(origin =>
-            {
-                if (string.IsNullOrWhiteSpace(origin))
-                {
-                    return false;
-                }
-
-                var normalizedOrigin = origin.TrimEnd('/');
-                if (allowedCorsOrigins.Contains(normalizedOrigin))
-                {
-                    return true;
-                }
-
-                if (!builder.Environment.IsDevelopment() || !Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-                {
-                    return false;
-                }
-
-                return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-                       uri.Host.EndsWith(".ngrok-free.dev", StringComparison.OrdinalIgnoreCase);
-            });
+            .SetIsOriginAllowed(allowedCorsOrigins.Contains);
     });
 });
 
@@ -116,11 +97,17 @@ builder.Services.AddScoped<IQuestionnaireService, QuestionnaireService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor |
-                               ForwardedHeaders.XForwardedProto |
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto |
                                ForwardedHeaders.XForwardedHost;
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
+    // Never accept a forwarded host outside the configured public origins.
+    foreach (var origin in allowedCorsOrigins)
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var publicUri))
+            options.AllowedHosts.Add(publicUri.Host);
+    if (options.AllowedHosts.Count == 0)
+        options.AllowedHosts.Add("localhost");
+    // Keep loopback defaults. Trust only the actual reverse proxy addresses.
+    foreach (var address in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+        options.KnownProxies.Add(System.Net.IPAddress.Parse(address));
 });
 
 // App
@@ -136,25 +123,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
+app.UseApiSafety(allowedCorsOrigins);
 
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(staticPath),
     RequestPath = "/static"
 });
-
-if (app.Environment.IsDevelopment())
-{
-    app.Use(async (context, next) =>
-    {
-        if (context.Request.Headers.ContainsKey("Access-Control-Request-Private-Network"))
-        {
-            context.Response.Headers["Access-Control-Allow-Private-Network"] = "true";
-        }
-
-        await next();
-    });
-}
 
 app.UseCors("CorsPolicy");
 app.UseCookiePolicy(new CookiePolicyOptions

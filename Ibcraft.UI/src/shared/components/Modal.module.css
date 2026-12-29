@@ -20,13 +20,18 @@
   backdrop-filter: blur(4px);
 }
 .dialog[data-side] {
-  width: min(27rem, 100% - 16px);
-  height: calc(100dvh - 16px);
+  --top: max(8px, env(safe-area-inset-top, 0px));
+  --right: max(8px, env(safe-area-inset-right, 0px));
+  --bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  --left: max(8px, env(safe-area-inset-left, 0px));
+  width: min(var(--drawer-width, 27rem), 100% - var(--left) - var(--right));
+  height: calc(100vh - var(--top) - var(--bottom));
+  height: calc(100dvh - var(--top) - var(--bottom));
   max-height: none;
-  margin: 8px 8px 8px auto;
+  margin: var(--top) var(--right) var(--bottom) auto;
 }
 .dialog[data-side="left"] {
-  margin: 8px auto 8px 8px;
+  margin-inline: var(--left) auto;
 }
 .inner {
   min-height: 100%;

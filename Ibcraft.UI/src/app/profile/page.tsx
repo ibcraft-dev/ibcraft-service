@@ -155,6 +155,15 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
 
     const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
         const selectedFile = event.target.files?.[0] ?? null;
+        if (selectedFile && (selectedFile.size === 0 || selectedFile.size > 5 * 1024 * 1024 ||
+            !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(selectedFile.type))) {
+            if (preview) URL.revokeObjectURL(preview);
+            event.target.value = "";
+            setFile(null);
+            setPreview(null);
+            setMessage("Выберите JPEG, PNG, GIF или WebP размером до 5 МБ.");
+            return;
+        }
         setFile(selectedFile);
         setMessage(null);
 
@@ -352,7 +361,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                     <label className={style.filePicker}>
                         <Camera size={18} />
                         Выбрать изображение
-                        <input type="file" accept="image/*" onChange={handleFileChange} />
+                        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleFileChange} />
                     </label>
                     {preview ? (
                         <Image
