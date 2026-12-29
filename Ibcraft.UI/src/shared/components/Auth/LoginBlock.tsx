@@ -6,9 +6,14 @@ import lock from "@static/3d-lock.png";
 import style from "./auth.module.css";
 import { discordAuth, googleAuth } from "@hooks/hookUser";
 
+function getNicknameReturnUrl() {
+    const requested = new URLSearchParams(window.location.search).get("returnUrl");
+    const returnUrl = requested === "/profile/get-pass" ? requested : "/profile";
+    return window.location.origin + "/profile/nickname?returnUrl=" + encodeURIComponent(returnUrl);
+}
+
 function LoginBlock() {
     const telegramWidgetRef = useRef<HTMLDivElement>(null);
-    const getNicknameReturnUrl = () => window.location.origin + "/profile/nickname?returnUrl=" + encodeURIComponent("/profile");
 
     useEffect(() => {
         const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;

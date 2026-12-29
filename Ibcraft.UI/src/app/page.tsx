@@ -13,7 +13,7 @@ import moderatorSkin from "@static/ib_craft_moderader.svg";
 import userIcon from "@static/user_ico.svg";
 import downloadIcon from "@static/download_ico.svg";
 import BubbleBackground from "@components/EffectComponents/BubbleContainer";
-import { useMinecraftVersion } from "@hooks/useMinecraftVersion";
+import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 import { getMinecraftFaq } from "@lib/minecraftFaq";
 
 const SERVER_IP = "mc.ibcraft.ru";
@@ -50,7 +50,7 @@ const features = [
 
 export default function Home() {
     const [copied, setCopied] = useState(false);
-    const minecraftVersion = useMinecraftVersion();
+    const { minecraftVersion, modpackUrl } = usePublicSiteSettings();
 
     const copyIp = async () => {
         try {
@@ -105,10 +105,10 @@ export default function Home() {
                                     <span aria-hidden="true">⧉</span>
                                     {copied ? "IP скопирован" : "Скопировать IP"}
                                 </button>
-                                <a className={styles.primaryButton} href="/telegram_bot">
+                                <a className={styles.primaryButton} href="/profile/get-pass">
                                     Получить проходку <Image src={userIcon} width={22} height={22} alt="" />
                                 </a>
-                                <a className={styles.secondaryButton} href="/modpack">
+                                <a className={styles.secondaryButton} href={modpackUrl}>
                                     Скачать сборку <Image src={downloadIcon} width={22} height={22} alt="" />
                                 </a>
                             </div>

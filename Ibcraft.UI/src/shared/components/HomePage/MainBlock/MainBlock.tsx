@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 import style from "./mainblock.module.css";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,6 +13,7 @@ import download_ico from "@static/download_ico.svg";
 
 function MainBlock() {
     const [copySuccess, setCopySuccess] = useState(false);
+    const { modpackUrl } = usePublicSiteSettings();
 
     const textIp = 'mc.ibcraft.ru';
 
@@ -57,10 +59,10 @@ function MainBlock() {
                         </OptionsButton>
                         <ul className={style.option_button_items}>
                             <li className={style.item_main_btn}>
-                                <Link href="/telegram_bot" className={style.main_btn}>Получить проходку<Image src={user_ico} width={24} height={21} alt="user_ico" /></Link>
+                                <Link href="/profile/get-pass" className={style.main_btn}>Получить проходку<Image src={user_ico} width={24} height={21} alt="user_ico" /></Link>
                             </li>
                             <li className={style.item_main_btn}>
-                                <Link href="/modpack" className={style.main_btn}>Скачать сборку<Image src={download_ico} width={24} height={21} alt="download_ico" /></Link>
+                                <a href={modpackUrl} className={style.main_btn}>Скачать сборку<Image src={download_ico} width={24} height={21} alt="download_ico" /></a>
                             </li>
                         </ul>
                     </div>

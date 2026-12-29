@@ -399,6 +399,7 @@ public static class AdminEndpoints
             telegramUrl = settings.TelegramUrl,
             discordUrl = settings.DiscordUrl,
             minecraftVersion = settings.MinecraftVersion,
+            modpackUrl = settings.ModpackUrl,
             updatedAt = settings.UpdatedAtUtc
         });
     }
@@ -411,7 +412,8 @@ public static class AdminEndpoints
         {
             telegramUrl = settings.TelegramUrl,
             discordUrl = settings.DiscordUrl,
-            minecraftVersion = settings.MinecraftVersion
+            minecraftVersion = settings.MinecraftVersion,
+            modpackUrl = settings.ModpackUrl
         });
     }
 
@@ -422,6 +424,12 @@ public static class AdminEndpoints
         var telegramUrl = request.TelegramUrl?.Trim() ?? string.Empty;
         var discordUrl = request.DiscordUrl?.Trim() ?? string.Empty;
         var minecraftVersion = request.MinecraftVersion?.Trim();
+        var modpackUrl = request.ModpackUrl?.Trim();
+
+        if (modpackUrl is not null && !IsSafeModpackUrl(modpackUrl))
+        {
+            return Results.BadRequest(new { message = "Укажите полный HTTP или HTTPS URL сборки без учётных данных." });
+        }
 
         if (minecraftVersion is not null &&
             (minecraftVersion.Length > 32 || !Regex.IsMatch(minecraftVersion, @"^[0-9]{1,4}(?:\.[0-9]{1,4}){1,2}(?:[-+][A-Za-z0-9._-]{1,16})?$")))
@@ -437,15 +445,19 @@ public static class AdminEndpoints
         var settings = await GetOrCreateSiteSettings(db);
         settings.TelegramUrl = telegramUrl;
         settings.DiscordUrl = discordUrl;
-        // Older admin clients can still update social links without resetting the Minecraft version.
+        // Older admin clients may omit newly introduced settings.
         if (minecraftVersion is not null)
         {
             settings.MinecraftVersion = minecraftVersion;
         }
+        if (modpackUrl is not null)
+        {
+            settings.ModpackUrl = modpackUrl;
+        }
         settings.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        return Results.Ok(new { telegramUrl, discordUrl, minecraftVersion = settings.MinecraftVersion, updatedAt = settings.UpdatedAtUtc });
+        return Results.Ok(new { telegramUrl, discordUrl, minecraftVersion = settings.MinecraftVersion, modpackUrl = settings.ModpackUrl, updatedAt = settings.UpdatedAtUtc });
     }
 
     private static async Task<SiteSettingsEntity> GetOrCreateSiteSettings(IbCraftDbContext db)
@@ -460,6 +472,19 @@ public static class AdminEndpoints
         db.SiteSettings.Add(settings);
         await db.SaveChangesAsync();
         return settings;
+    }
+
+    private static bool IsSafeModpackUrl(string value)
+    {
+        return value.Length is > 0 and <= 2048 &&
+               !value.Any(char.IsControl) &&
+               !value.Contains('\\') &&
+               Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+               (value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) &&
+               (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
+               !string.IsNullOrWhiteSpace(uri.Host) &&
+               string.IsNullOrEmpty(uri.UserInfo);
     }
 
     private static bool IsSafeSocialLink(string value)
@@ -505,5 +530,5 @@ public static class AdminEndpoints
     public sealed record AdminBanUserRequest(bool IsBanned);
 
     [method: JsonConstructor]
-    public sealed record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl, string? MinecraftVersion = null);
+    public sealed record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl, string? MinecraftVersion = null, string? ModpackUrl = null);
 }

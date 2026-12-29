@@ -41,6 +41,7 @@ type SocialSettings = {
     telegramUrl: string;
     discordUrl: string;
     minecraftVersion: string;
+    modpackUrl: string;
     updatedAt?: string;
 };
 
@@ -247,7 +248,7 @@ const fetchSocialSettings = async () => {
     }
 };
 
-const updateSocialSettings = async (payload: Pick<SocialSettings, "telegramUrl" | "discordUrl" | "minecraftVersion">) => {
+const updateSocialSettings = async (payload: Pick<SocialSettings, "telegramUrl" | "discordUrl" | "minecraftVersion" | "modpackUrl">) => {
     try {
         const response = await api.put<SocialSettings>("/api/admin/settings/social", payload);
         return { data: response.data, status: response.status };
@@ -263,7 +264,7 @@ const updateSocialSettings = async (payload: Pick<SocialSettings, "telegramUrl" 
 
 const fetchPublicSiteSettings = async () => {
     try {
-        const response = await api.get<Pick<SocialSettings, "telegramUrl" | "discordUrl" | "minecraftVersion">>("/api/site/settings");
+        const response = await api.get<Pick<SocialSettings, "telegramUrl" | "discordUrl" | "minecraftVersion" | "modpackUrl">>("/api/site/settings");
         return { data: response.data, status: response.status };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {

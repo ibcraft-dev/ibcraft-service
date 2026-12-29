@@ -16,14 +16,14 @@ function NicknameForm() {
     const [message, setMessage] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
-    const returnUrl = searchParams.get("returnUrl") || "/profile";
+    const returnUrl = searchParams.get("returnUrl") === "/profile/get-pass" ? "/profile/get-pass" : "/profile";
 
     useEffect(() => {
         const loadUser = async () => {
             const currentUser = await fetchUser();
 
             if (!currentUser) {
-                router.replace("/auth");
+                router.replace("/auth/login?returnUrl=" + encodeURIComponent(returnUrl));
                 return;
             }
 

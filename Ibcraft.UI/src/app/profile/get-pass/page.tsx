@@ -19,7 +19,7 @@ export default function GetPenetrationPage() {
             const currentUser = await fetchUser();
 
             if (!currentUser) {
-                router.replace("/auth");
+                router.replace("/auth/login?returnUrl=%2Fprofile%2Fget-pass");
                 return;
             }
 

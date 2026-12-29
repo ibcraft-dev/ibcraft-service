@@ -291,6 +291,29 @@ public sealed class AdminApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ModpackUrlDefaultsPersistsAndRejectsUnsafeInput()
+    {
+        var settings = Api + "settings/social";
+        var defaultSettings = await client.GetFromJsonAsync<JsonElement>("/api/site/settings");
+        Assert.Equal(SiteSettingsEntity.DefaultModpackUrl, defaultSettings.GetProperty("modpackUrl").GetString());
+        var valid = new { telegramUrl = "/telegram", discordUrl = "/discord", minecraftVersion = "26.2", modpackUrl = "https://example.test/Игры/IB-Craft%20IV.zip?dl" };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync(settings, valid)).StatusCode);
+        await Create(AdminRole, true);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(settings, valid)).StatusCode);
+        var saved = await client.GetFromJsonAsync<JsonElement>(settings);
+        Assert.Equal(valid.modpackUrl, saved.GetProperty("modpackUrl").GetString());
+        var rejected = new[] { "", "/modpack", "//example.test/file.zip", "javascript:alert(1)", "data:text/html,test", "https://user:pass@example.test/mod.zip", "https://example.test/\\mod.zip", "https://example.test/" + new string('a', 2050) };
+        foreach (var url in rejected)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(settings, valid with { modpackUrl = url })).StatusCode);
+            Assert.Equal(saved.ToString(), (await client.GetFromJsonAsync<JsonElement>(settings)).ToString());
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(settings, new { valid.telegramUrl, valid.discordUrl, valid.minecraftVersion })).StatusCode);
+        var publicSettings = await client.GetFromJsonAsync<JsonElement>("/api/site/settings");
+        Assert.Equal(valid.modpackUrl, publicSettings.GetProperty("modpackUrl").GetString());
+    }
+
+    [Fact]
     public void AdminJsonContractsHaveExplicitConstructors()
     {
         T Read<T>(object body) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(body),

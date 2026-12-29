@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMinecraftVersion } from "@hooks/useMinecraftVersion";
+import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 import style from "./howplay.module.css";
 
 export default function HowPlaying() {
-    const version = useMinecraftVersion();
+    const { minecraftVersion: version, modpackUrl } = usePublicSiteSettings();
     return (
         <main className={"container " + style.page}>
             <h1>Как начать играть</h1>
@@ -20,7 +20,7 @@ export default function HowPlaying() {
                     <p>
                         Войдите в профиль, укажите никнейм и отправьте анкету. В профиле можно проверить её статус.
                     </p>
-                    <Link href="/profile">Открыть профиль →</Link>
+                    <Link href="/profile/get-pass">Получить проходку →</Link>
                 </li>
                 <li>
                     <h2>Подключитесь к игре</h2>
@@ -28,7 +28,7 @@ export default function HowPlaying() {
                         После одобрения запустите Minecraft <strong>{version}</strong>. Добавьте сервер по адресу{" "}
                         <strong>mc.ibcraft.ru</strong>. Сборка модов необязательна.
                     </p>
-                    <a href="/modpack">Скачать сборку →</a>
+                    <a href={modpackUrl}>Скачать сборку →</a>
                 </li>
             </ol>
             <Link href="/#faq">Частые вопросы →</Link>

@@ -2,11 +2,11 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { fetchSocialSettings, updateSocialSettings } from "@hooks/hookAdmin";
-import { DEFAULT_MINECRAFT_VERSION, MINECRAFT_VERSION_PATTERN } from "@hooks/useMinecraftVersion";
+import { DEFAULT_MINECRAFT_VERSION, MINECRAFT_VERSION_PATTERN, DEFAULT_MODPACK_URL, isSafeModpackUrl } from "@hooks/useMinecraftVersion";
 import style from "./adminSettings.module.css";
 
 function settingsError(status: number) {
-    if (status === 400) return "Проверьте формат ссылок и версии Minecraft.";
+    if (status === 400) return "Проверьте формат ссылок, URL сборки и версии Minecraft.";
     if (status === 401) return "Сессия истекла. Войдите в админку снова.";
     if (status === 403) return "Недостаточно прав для управления настройками.";
     return "Сервер недоступен или вернул ошибку. Повторите попытку позже.";
@@ -16,6 +16,7 @@ export default function AdminSettingsPanel() {
     const [telegramUrl, setTelegramUrl] = useState("/telegram");
     const [discordUrl, setDiscordUrl] = useState("/discord");
     const [minecraftVersion, setMinecraftVersion] = useState(DEFAULT_MINECRAFT_VERSION);
+    const [modpackUrl, setModpackUrl] = useState(DEFAULT_MODPACK_URL);
     const [isLoaded, setIsLoaded] = useState(false);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
@@ -28,6 +29,7 @@ export default function AdminSettingsPanel() {
                 setTelegramUrl(response.data.telegramUrl);
                 setDiscordUrl(response.data.discordUrl);
                 setMinecraftVersion(response.data.minecraftVersion || DEFAULT_MINECRAFT_VERSION);
+                setModpackUrl(response.data.modpackUrl || DEFAULT_MODPACK_URL);
                 setIsLoaded(true);
             } else {
                 setError(settingsError(response.status));
@@ -52,11 +54,17 @@ export default function AdminSettingsPanel() {
             return;
         }
 
+        if (!isSafeModpackUrl(modpackUrl.trim())) {
+            setError("Укажите полный HTTP или HTTPS URL сборки без учётных данных.");
+            return;
+        }
+
         setIsSaving(true);
         const response = await updateSocialSettings({
             telegramUrl: telegramUrl.trim(),
             discordUrl: discordUrl.trim(),
             minecraftVersion: minecraftVersion.trim(),
+            modpackUrl: modpackUrl.trim(),
         });
         setIsSaving(false);
 
@@ -67,6 +75,7 @@ export default function AdminSettingsPanel() {
 
         if (response.data) {
             setMinecraftVersion(response.data.minecraftVersion || minecraftVersion.trim());
+            setModpackUrl(response.data.modpackUrl || modpackUrl.trim());
         }
         setMessage("Настройки сохранены.");
     };
@@ -123,6 +132,20 @@ export default function AdminSettingsPanel() {
                         required
                     />
                     <small>Эта версия будет отображаться на главной странице и в ответах на частые вопросы.</small>
+                </label>
+
+                <label className={style.field}>
+                    <span>URL сборки</span>
+                    <input
+                        disabled={!isLoaded || isSaving}
+                        value={modpackUrl}
+                        onChange={(event) => setModpackUrl(event.target.value)}
+                        placeholder={DEFAULT_MODPACK_URL}
+                        maxLength={2048}
+                        type="url"
+                        required
+                    />
+                    <small>Адрес загрузки клиентской сборки. Используется в кнопках скачивания на сайте.</small>
                 </label>
 
                 {error && (
