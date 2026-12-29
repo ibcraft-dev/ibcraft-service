@@ -4,6 +4,7 @@ import { useState } from "react";
 import style from "./pass.module.css";
 
 import Link from "next/link";
+import PrivacyNotice from "@components/PrivacyNotice";
 import { fetchSend } from "@hooks/HookQuestionnaire";
 import { useRouter } from "next/navigation";
 import { useAlert } from "../alert/alertContext";
@@ -132,6 +133,7 @@ export default function FormPass() {
                 <p className={style.age_notice}>
                     Бесплатная проходка на сервер доступна игрокам <strong>с 13 лет</strong>.
                 </p>
+                <PrivacyNotice>Ответы анкеты используются для рассмотрения заявки на проходку.</PrivacyNotice>
             </div>
             <form className={style.form_block} onSubmit={handleSubmit}>
                 <section className={style.form_section}>
@@ -412,7 +414,7 @@ export default function FormPass() {
                                 clearError("discription");
                             }}
                         />
-                        <p className={style.discripton}>Расскажите о своих целях, планах или идеях.</p>
+                        <p className={style.discripton}>Расскажите о своих целях, планах или идеях. Не указывайте паспортные данные, адрес, телефон, медицинские сведения и чужие личные данные.</p>
                         {errors.discription && (
                             <p role="alert" className={style.validation_error}>
                                 {errors.discription}

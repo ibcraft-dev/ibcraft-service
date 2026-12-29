@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import Loader from "@components/Loader";
+import PrivacyNotice from "@components/PrivacyNotice";
 import Modal from "@components/Modal";
 import {
     fetchLogout,
@@ -314,6 +315,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
             >
                 <form className={style.modalForm} onSubmit={handleNicknameUpdate}>
                     <h2>{mustSetNickname ? "Задайте никнейм" : "Смена никнейма"}</h2>
+                    <PrivacyNotice />
                     {mustSetNickname ? (
                         <p className={style.formHint}>
                             После входа через внешний сервис нужно выбрать никнейм для профиля.
@@ -340,6 +342,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
             <Modal label="Аватар" isOpen={isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)}>
                 <form className={style.modalForm} onSubmit={handleAvatarUpload}>
                     <h2>Смена аватара</h2>
+                    <PrivacyNotice>Аватар может быть доступен по ссылке. Используйте игровое изображение вместо личной фотографии.</PrivacyNotice>
                     <label className={style.filePicker}>
                         <Camera size={18} />
                         Выбрать изображение

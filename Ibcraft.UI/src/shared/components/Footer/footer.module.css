@@ -9,3 +9,15 @@
   text-align: center;
   text-wrap: balance;
 }
+.legalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin-bottom: 12px;
+}
+.legalLinks a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

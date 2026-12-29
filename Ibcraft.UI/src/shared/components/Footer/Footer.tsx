@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import style from "./footer.module.css"
 
 function Footer() {
@@ -16,6 +17,10 @@ function Footer() {
         <footer className={style.footer}>
             <div className="container">
                 <div className={style.content}>
+                    <nav className={style.legalLinks} aria-label="Документы проекта">
+                        <Link href="/rule">Правила сервера</Link>
+                        <Link href="/privacy">Политика обработки персональных данных</Link>
+                    </nav>
                     <p className={style.copyright}>Copyright © IB-Craft{year === null ? "" : " " + year}. Все права защищены. Сервера IB-Craft не относятся к Mojang Studios.</p>
                 </div>
             </div>

@@ -1,4 +1,4 @@
-﻿
+
 using Ibcraft.Application.Abstracts;
 using Ibcraft.Application.Entity;
 using Ibcraft.DataAccess;
@@ -67,11 +67,28 @@ namespace ibcraft.API.Endpoints
             return Results.Ok(new { autoRejected = isAutomaticallyRejected });
         }
 
+        // Route id is the applicant's user ID, not an authorization credential.
+        private static async Task<bool> CanReadQuestionnaire(Guid id, HttpContext context, UserManager<UserEntity> userManager)
+        {
+            if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+                return false;
+
+            if (callerId == id)
+                return await userManager.FindByIdAsync(callerId.ToString()) is not null;
+
+            // Read the current role from the database, not a stale or spoofed role claim.
+            return await AccountActor.Resolve(context.User, userManager) is not null;
+        }
+
         private static async Task<IResult> GetView(
             [FromRoute] Guid id,
             IQuestionnaireService service,
+            HttpContext context,
             UserManager<UserEntity> userManager)
         {
+            if (!await CanReadQuestionnaire(id, context, userManager))
+                return Results.Forbid();
+
             var data = await service.GetUserQuestionnaire(id);
             if (data == null) {
                 return Results.Ok("Unfiled");
@@ -82,7 +99,7 @@ namespace ibcraft.API.Endpoints
             var response = new QuesionnaireResponse(
                 data.Id,
                 data.UserId,
-                user?.Nikname ?? user?.UserName ?? user?.Email,
+                user?.Nikname,
                 data.Age,
                 data.PlayingTime,
                 data.AcceptRule,
@@ -96,8 +113,15 @@ namespace ibcraft.API.Endpoints
             return Results.Ok(response);
         }
 
-        private static async Task<IResult> Status([FromRoute] Guid? id, IQuestionnaireService service)
+        private static async Task<IResult> Status(
+            [FromRoute] Guid id,
+            IQuestionnaireService service,
+            HttpContext context,
+            UserManager<UserEntity> userManager)
         {
+            if (!await CanReadQuestionnaire(id, context, userManager))
+                return Results.Forbid();
+
             var data = await service.GetUserQuestionnaire(id);
             if (data == null) {
                 return Results.Ok("Unfiled");

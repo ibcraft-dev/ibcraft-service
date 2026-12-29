@@ -134,6 +134,19 @@ option {
   outline: 3px solid #cba7ff;
   outline-offset: 3px;
 }
+.privacy-notice {
+  margin-block: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.privacy-notice a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 ::selection {
   background: #6a40a9;
   color: white;

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { PenLine } from "lucide-react";
 
 import Loader from "@components/Loader";
+import PrivacyNotice from "@components/PrivacyNotice";
 import { fetchUpdateNikname, fetchUser, needsMinecraftNickname } from "@hooks/hookUser";
 
 import style from "../profile.module.css";
@@ -85,6 +86,7 @@ function NicknameForm() {
                                 Он будет отображаться в профиле и в заявке на проходку. Без ника профиль и анкета
                                 закрыты.
                             </p>
+                            <PrivacyNotice />
                         </div>
 
                         <input

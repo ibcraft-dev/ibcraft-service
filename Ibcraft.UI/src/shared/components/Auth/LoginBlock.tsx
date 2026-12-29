@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import lock from "@static/3d-lock.png";
 import style from "./auth.module.css";
 import { discordAuth, googleAuth } from "@hooks/hookUser";
+import PrivacyNotice from "@components/PrivacyNotice";
 
 function getNicknameReturnUrl() {
     const requested = new URLSearchParams(window.location.search).get("returnUrl");
@@ -49,6 +50,7 @@ function LoginBlock() {
                 <Image className={style.lock_img} src={lock} alt="" />
                 <h1 className={style.media_text}>Авторизация</h1>
             </div>
+            <PrivacyNotice />
             <div className={style.buttons}>
                 <div className={style.group_auth_btn}>
                     <button onClick={() => googleAuth(getNicknameReturnUrl())} className={style.button}>

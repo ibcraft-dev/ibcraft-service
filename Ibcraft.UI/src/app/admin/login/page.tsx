@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Loader from "@components/Loader";
+import PrivacyNotice from "@components/PrivacyNotice";
 import { fetchAdminLogin, fetchAdminMe } from "@hooks/hookAdmin";
 import { discordAuth, googleAuth } from "@hooks/hookUser";
 import style from "./adminLogin.module.css";
@@ -94,6 +95,7 @@ export default function AdminLoginPage() {
                     <h1>Вход в админку</h1>
                 </div>
 
+                <PrivacyNotice />
                 <form className={style.form} onSubmit={handleSubmit}>
                     <div className={style.field}>
                         <label htmlFor="admin-email">Email</label>

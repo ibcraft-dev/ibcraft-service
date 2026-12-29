@@ -3,7 +3,10 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Ibcraft.Application.Abstracts;
 using Ibcraft.Application.Abstracts.Auth;
+using Ibcraft.Application.Interfaces.Repositories;
+using Ibcraft.Infrastructure;
 using Ibcraft.Application.Entity;
 using Ibcraft.Application.Service;
 using Ibcraft.Core.Requests;
@@ -50,12 +53,17 @@ public sealed class AdminApiTests : IAsyncLifetime
         services.AddIdentityCore<UserEntity>(o => o.User.RequireUniqueEmail = true)
             .AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<IbCraftDbContext>().AddDefaultTokenProviders();
         services.AddSingleton<IAuthProvider, TestTokens>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<IQuestionnaireRepository, QuestionnaireRepository>();
+        services.AddScoped<IQuestionnaireService, QuestionnaireService>();
         services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
         services.AddAdminAuthorization();
         app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapGroup("/api").MapAdminEndpoints();
+        app.MapGroup("/api").MapQuestionnaireEndpoints();
     }
 
     public async Task InitializeAsync()
@@ -265,6 +273,37 @@ public sealed class AdminApiTests : IAsyncLifetime
         Assert.Equal(1, days[length - 1].GetProperty("rejected").GetInt32());
         Assert.Equal(3, stats.GetProperty("totals").GetProperty("newRequests").GetInt32());
         Assert.Equal(1, stats.GetProperty("totals").GetProperty("pending").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(UserRole, false, 403)]
+    [InlineData(UserRole, true, 200)]
+    [InlineData(ModeratorRole, false, 200)]
+    [InlineData(AdminRole, false, 200)]
+    public async Task PrivateQuestionnaireReadsRequireOwnerOrActualStaffRole(string role, bool own, int expected)
+    {
+        var actor = await Create(role, true);
+        var target = own ? actor : await Create(UserRole);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        db.Questions.Add(new QuestionnairePlayerEntity
+        {
+            UserId = target.Id, Age = 19, PlayingTime = "1 year", Status = "Pending",
+            Description = "Synthetic private questionnaire", CreatedAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var endpoint = "/api/questionnaire/" + target.Id;
+        foreach (var suffix in new[] { "/view", "/status" })
+        {
+            var response = await client.GetAsync(endpoint + suffix);
+            Assert.Equal(expected, (int)response.StatusCode);
+            if (expected == 403)
+                Assert.DoesNotContain("Synthetic private questionnaire", await response.Content.ReadAsStringAsync());
+        }
+        client.DefaultRequestHeaders.Remove("TestActor");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(endpoint + "/view")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(endpoint + "/status")).StatusCode);
     }
 
     [Fact]
