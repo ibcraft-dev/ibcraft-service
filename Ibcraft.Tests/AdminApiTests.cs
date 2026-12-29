@@ -548,8 +548,10 @@ public sealed class AdminApiTests : IAsyncLifetime
         Assert.NotEqual(previous, AuthProvider.SessionVersion(target));
     }
 
-    [Fact]
-    public async Task RealJwtStopsWorkingAfterPasswordReset()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RealJwtStopsWorkingAfterPasswordResetOrLogout(bool logout)
     {
         var admin = await Create(AdminRole, true);
         var cfg = new ConfigurationManager
@@ -584,8 +586,10 @@ public sealed class AdminApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         http.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(Api + "me")).StatusCode);
-        var changed = await client.PatchAsJsonAsync(Api + "users/" + admin.Id + "/password",
-            new { password, confirmPassword = password });
+        var changed = logout
+            ? await http.PostAsync(Api + "logout", null)
+            : await client.PatchAsJsonAsync(Api + "users/" + admin.Id + "/password",
+                new { password, confirmPassword = password });
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Api + "me")).StatusCode);
     }

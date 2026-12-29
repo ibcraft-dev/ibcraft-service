@@ -213,11 +213,15 @@ public static class AuthUserEndpoints
         {
             DeleteAuthCookies(context);
             var token = context.Request.Cookies["REFRESH_TOKEN"];
-            if (!string.IsNullOrEmpty(token) && await repository.GetUserByRefreshTokenAsync(token) is { } user)
+            // Admin sessions only have an access cookie; revoke that session too.
+            var user = context.User.Identity?.IsAuthenticated == true ? await users.GetUserAsync(context.User) : null;
+            if (user is null && !string.IsNullOrEmpty(token))
+                user = await repository.GetUserByRefreshTokenAsync(token);
+            if (user is not null)
             {
                 user.RefreshToken = string.Empty;
                 user.TokenExpiration = null;
-                if (!(await users.UpdateAsync(user)).Succeeded) return Results.Conflict();
+                if (!(await users.UpdateSecurityStampAsync(user)).Succeeded) return Results.Conflict();
             }
             return Results.Ok();
         }
