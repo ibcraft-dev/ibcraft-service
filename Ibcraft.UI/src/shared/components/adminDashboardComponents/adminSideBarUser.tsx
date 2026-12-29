@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { KeyRound, Save, UserRound } from "lucide-react";
 import { type AdminManagedUser, updateAdminUser, updateAdminUserPassword } from "@hooks/hookAdmin";
 import Modal from "../Modal";
-import PlayerAvatar from "./PlayerAvatar";
+import PlayerAvatar from "../PlayerAvatar";
 import { adminDate } from "./adminDate";
 import styles from "./UserSidebar.module.css";
 
@@ -81,7 +81,7 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
     return (
         <Modal isOpen onClose={onClose} label="Карточка пользователя" className={styles.sidebar} side="right">
             <header className={styles.header}>
-                <PlayerAvatar minecraftUsername={user.minecraftUsername} size={52} />
+                <PlayerAvatar minecraftUsername={user.minecraftUsername} avatarIco={user.avatarIco} size={52} />
                 <div>
                     <h2>{user.username}</h2>
                     <p>ID {user.id}</p>

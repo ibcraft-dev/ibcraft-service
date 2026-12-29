@@ -171,6 +171,18 @@ namespace ibcraft.API.Extensions
         {
             services.AddAuthorization(options =>
             {
+                // Authorize before the multipart body is buffered. No settings row means heads.
+                options.AddPolicy("CustomAvatar", policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(async context =>
+                    {
+                        if (context.Resource is not HttpContext http || context.User.Identity?.IsAuthenticated != true)
+                            return false;
+                        var db = http.RequestServices.GetRequiredService<IbCraftDbContext>();
+                        var heads = await db.CurrentSiteSettings.Select(s => (bool?)s.UseSkinHeads)
+                            .FirstOrDefaultAsync(http.RequestAborted);
+                        return heads == false;
+                    }));
                 options.AddPolicy("AdminOnly", policy => policy
                     .RequireAuthenticatedUser()
                     .RequireAssertion(async context =>

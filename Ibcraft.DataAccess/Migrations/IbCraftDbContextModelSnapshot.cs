@@ -127,6 +127,11 @@ namespace Ibcraft.DataAccess.Migrations
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<bool>("UseSkinHeads")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.HasKey("Id");
                     b.ToTable("SiteSettings");
                 });

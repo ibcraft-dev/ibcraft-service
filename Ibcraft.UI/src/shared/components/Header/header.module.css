@@ -72,13 +72,7 @@
   background: #a766ef22;
   border: 1px solid #bd89ff52;
 }
-.account img {
-  border-radius: 50%;
-  object-fit: cover;
-  height: 26px;
-  width: 26px;
-}
-.account span {
+.account > span:last-child {
   max-width: 12ch;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -126,7 +120,7 @@
   .logout span {
     display: inline;
   }
-  .account span {
+  .account > span:last-child {
     max-width: 22ch;
   }
 }

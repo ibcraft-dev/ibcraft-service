@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { fetchSocialSettings, updateSocialSettings } from "@hooks/hookAdmin";
-import { DEFAULT_MINECRAFT_VERSION, MINECRAFT_VERSION_PATTERN, DEFAULT_MODPACK_URL, isSafeModpackUrl } from "@hooks/useMinecraftVersion";
+import { DEFAULT_MINECRAFT_VERSION, MINECRAFT_VERSION_PATTERN, DEFAULT_MODPACK_URL, isSafeModpackUrl, usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 import style from "./adminSettings.module.css";
 
 function settingsError(status: number) {
@@ -13,6 +13,8 @@ function settingsError(status: number) {
 }
 
 export default function AdminSettingsPanel() {
+    const { applySettings } = usePublicSiteSettings();
+    const [useSkinHeads, setUseSkinHeads] = useState(true);
     const [telegramUrl, setTelegramUrl] = useState("/telegram");
     const [discordUrl, setDiscordUrl] = useState("/discord");
     const [minecraftVersion, setMinecraftVersion] = useState(DEFAULT_MINECRAFT_VERSION);
@@ -30,6 +32,7 @@ export default function AdminSettingsPanel() {
                 setDiscordUrl(response.data.discordUrl);
                 setMinecraftVersion(response.data.minecraftVersion || DEFAULT_MINECRAFT_VERSION);
                 setModpackUrl(response.data.modpackUrl || DEFAULT_MODPACK_URL);
+                setUseSkinHeads(response.data.useSkinHeads !== false);
                 setIsLoaded(true);
             } else {
                 setError(settingsError(response.status));
@@ -65,18 +68,19 @@ export default function AdminSettingsPanel() {
             discordUrl: discordUrl.trim(),
             minecraftVersion: minecraftVersion.trim(),
             modpackUrl: modpackUrl.trim(),
+            useSkinHeads,
         });
         setIsSaving(false);
 
-        if (response.status !== 200) {
+        if (response.status !== 200 || !response.data) {
             setError(settingsError(response.status));
             return;
         }
 
-        if (response.data) {
-            setMinecraftVersion(response.data.minecraftVersion || minecraftVersion.trim());
-            setModpackUrl(response.data.modpackUrl || modpackUrl.trim());
-        }
+        setMinecraftVersion(response.data.minecraftVersion || minecraftVersion.trim());
+        setModpackUrl(response.data.modpackUrl || modpackUrl.trim());
+        setUseSkinHeads(response.data.useSkinHeads !== false);
+        applySettings(response.data);
         setMessage("Настройки сохранены.");
     };
 
@@ -85,7 +89,7 @@ export default function AdminSettingsPanel() {
             <header className={style.header}>
                 <span className={style.kicker}>Админ-панель</span>
                 <h1>Настройки</h1>
-                <p>Ссылки на сообщества и версия Minecraft.</p>
+                <p>Сообщества, версия Minecraft, сборка и аватарки.</p>
             </header>
 
             <form className={style.card} onSubmit={handleSubmit}>
@@ -147,6 +151,28 @@ export default function AdminSettingsPanel() {
                     />
                     <small>Адрес загрузки клиентской сборки. Используется в кнопках скачивания на сайте.</small>
                 </label>
+
+                <div className={style.avatarMode}>
+                    <label className={style.switchRow}>
+                        <span>Использовать головы скина вместо аватарок</span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-describedby="avatar-mode-help"
+                            checked={useSkinHeads}
+                            disabled={!isLoaded || isSaving}
+                            onChange={event => {
+                                setUseSkinHeads(event.target.checked);
+                                setMessage("");
+                            }}
+                        />
+                    </label>
+                    <p id="avatar-mode-help">
+                        {useSkinHeads
+                            ? "На сайте и в админке показываются головы по игровому нику. Загруженные аватарки сохранятся."
+                            : "Игроки могут менять аватарки в личном кабинете. Эти же картинки видны в админке и заявках."}
+                    </p>
+                </div>
 
                 {error && (
                     <p role="alert" className={style.error}>

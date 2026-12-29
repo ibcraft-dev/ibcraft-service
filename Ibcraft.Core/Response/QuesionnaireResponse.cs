@@ -18,6 +18,7 @@ namespace ibcraftservice.Core.Quesionnaire
         )
         {
             public string? MinecraftUsername { get; init; }
+            public string? AvatarIco { get; init; }
         }
 
 }

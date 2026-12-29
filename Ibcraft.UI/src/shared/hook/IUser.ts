@@ -1,7 +1,8 @@
 interface User {
     id?: string;
     name?: string;
-    avatarIco?: string;
+    minecraftUsername?: string | null;
+    avatarIco?: string | null;
     roles?: string[];
     isBanned?: boolean;
     requiresNickname?: boolean;

@@ -3,7 +3,7 @@
 import { Ban, MoreVertical, Pencil, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminManagedUser, deleteAdminUser, fetchAdminUsers, toggleAdminUserBan } from "@hooks/hookAdmin";
-import PlayerAvatar from "./PlayerAvatar";
+import PlayerAvatar from "../PlayerAvatar";
 import Pagination from "./Pagination";
 import { adminDate } from "./adminDate";
 import AdminSideBarUser from "./adminSideBarUser";
@@ -162,7 +162,7 @@ export default function AdminUsers() {
                                     type="button"
                                     onClick={() => setSelectedUser(user)}
                                 >
-                                    <PlayerAvatar minecraftUsername={user.minecraftUsername} />
+                                    <PlayerAvatar minecraftUsername={user.minecraftUsername} avatarIco={user.avatarIco} />
                                     <span className={style.text}>
                                         <span>
                                             {user.username}

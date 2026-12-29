@@ -10,5 +10,6 @@ public class SiteSettingsEntity
     public string ModpackUrl { get; set; } = DefaultModpackUrl;
     public string TelegramUrl { get; set; } = "/telegram";
     public string DiscordUrl { get; set; } = "/discord";
+    public bool UseSkinHeads { get; set; } = true;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }

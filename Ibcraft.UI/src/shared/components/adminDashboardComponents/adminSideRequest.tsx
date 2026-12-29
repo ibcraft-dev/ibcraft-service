@@ -10,7 +10,7 @@ import {
 } from "@hooks/HookQuestionnaire";
 import type { AdminQuestionnaire } from "@hooks/HookQuestionnaire";
 import Modal from "../Modal";
-import PlayerAvatar from "./PlayerAvatar";
+import PlayerAvatar from "../PlayerAvatar";
 import Pagination from "./Pagination";
 import style from "./adminNav.module.css";
 
@@ -296,7 +296,7 @@ export default function AdminSideRequest() {
                                 aria-label={`Выбрать заявку ${request.id}`}
                             />
 
-                            <PlayerAvatar minecraftUsername={request.minecraftUsername} />
+                            <PlayerAvatar minecraftUsername={request.minecraftUsername} avatarIco={request.avatarIco} />
 
                             <button
                                 className={style.requestMain}
@@ -356,7 +356,7 @@ export default function AdminSideRequest() {
                     onClose={() => setActiveRequest(null)}
                 >
                     <header className={style.previewHeader}>
-                        <PlayerAvatar minecraftUsername={activeRequest.minecraftUsername} />
+                        <PlayerAvatar minecraftUsername={activeRequest.minecraftUsername} avatarIco={activeRequest.avatarIco} />
                         <div>
                             <span className={style.kicker}>Предпросмотр заявки</span>
                             <h2>Заявка #{shortId(activeRequest.id)}</h2>

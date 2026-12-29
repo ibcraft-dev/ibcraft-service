@@ -24,6 +24,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -509,9 +511,137 @@ public sealed class AdminApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public void PostgreSqlAvatarMigrationOnlyAddsDefaultedFlag()
+    {
+        // Generate Npgsql SQL offline. Never connect to PostgreSQL.
+        using var db = new IbCraftDbContext(new DbContextOptionsBuilder<IbCraftDbContext>()
+            .UseNpgsql().Options);
+        var sql = db.GetService<IMigrator>().GenerateScript(
+            "20261229032200_site_modpack_url", "20261229090600_site_avatar_mode");
+        Assert.Contains("ALTER TABLE \"SiteSettings\" ADD \"UseSkinHeads\" boolean NOT NULL DEFAULT TRUE", sql);
+        Assert.DoesNotContain("DROP ", sql);
+        Assert.DoesNotContain("AspNetUsers", sql);
+    }
+
+    [Fact]
+    public async Task AvatarModeIsPublicAndSurvivesOlderSettingsClients()
+    {
+        const string url = Api + "settings/social";
+        const string publicUrl = "/api/site/settings";
+        var defaults = await client.GetFromJsonAsync<JsonElement>(publicUrl);
+        Assert.True(defaults.GetProperty("useSkinHeads").GetBoolean());
+        var custom = new { telegramUrl = "/tg", discordUrl = "/chat", useSkinHeads = false };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync(url, custom)).StatusCode);
+        await Create(AdminRole, true);
+        var changed = await client.PutAsJsonAsync(url, custom);
+        changed.EnsureSuccessStatusCode();
+        Assert.False((await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("useSkinHeads").GetBoolean());
+        var legacy = new { custom.telegramUrl, custom.discordUrl, minecraftVersion = "26.2" };
+        (await client.PutAsJsonAsync(url, legacy)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url,
+            custom with { useSkinHeads = true, telegramUrl = "bad" })).StatusCode);
+        foreach (var path in new[] { url, publicUrl })
+            Assert.False((await client.GetFromJsonAsync<JsonElement>(path)).GetProperty("useSkinHeads").GetBoolean());
+        (await client.PutAsJsonAsync(url, custom with { useSkinHeads = true })).EnsureSuccessStatusCode();
+        Assert.True((await client.GetFromJsonAsync<JsonElement>(publicUrl)).GetProperty("useSkinHeads").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData(ModeratorRole)]
+    [InlineData(UserRole)]
+    public async Task OnlyAdminCanSetAvatarMode(string role)
+    {
+        await Create(role, true);
+        var response = await client.PutAsJsonAsync(Api + "settings/social",
+            new { telegramUrl = "/tg", discordUrl = "/chat", useSkinHeads = false });
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.True((await client.GetFromJsonAsync<JsonElement>("/api/site/settings")).GetProperty("useSkinHeads").GetBoolean());
+    }
+
+    private static MultipartFormDataContent AvatarForm()
+    {
+        var form = new MultipartFormDataContent();
+        var gif = new ByteArrayContent(Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="));
+        gif.Headers.ContentType = new("image/gif");
+        form.Add(gif, "file", "pixel.gif");
+        return form;
+    }
+
+    [Fact]
+    public async Task HeadsBlockUploadBeforeBindingAndKeepSavedAvatarAcrossModes()
+    {
+        var actor = await Create(AdminRole, true);
+        const string path = "/static/avatars/previous.png";
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        (await db.Users.FindAsync(actor.Id))!.UserAvatar = path;
+        db.Questions.Add(new QuestionnairePlayerEntity
+        {
+            UserId = actor.Id, Age = 19, PlayingTime = "1 year", Status = "Pending",
+            Description = "Test", CreatedAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        using var initial = AvatarForm();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsync("/api/auth/update-avatar", initial)).StatusCode);
+        Assert.False(await db.SiteSettings.AnyAsync());
+
+        foreach (var useSkinHeads in new[] { false, true, false })
+        {
+            (await client.PutAsJsonAsync(Api + "settings/social",
+                new { telegramUrl = "/tg", discordUrl = "/chat", useSkinHeads })).EnsureSuccessStatusCode();
+            if (useSkinHeads)
+            {
+                using var denied = AvatarForm();
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsync("/api/auth/update-avatar", denied)).StatusCode);
+            }
+            foreach (var endpoint in new[] { "/api/auth/get-me", Api + "me", Api + "users",
+                         "/api/questionnaire/getall", "/api/questionnaire/" + actor.Id + "/view" })
+            {
+                var result = await client.GetFromJsonAsync<JsonElement>(endpoint);
+                var item = result.ValueKind == JsonValueKind.Array ? result[0] : result;
+                Assert.Equal(actor.Nikname, item.GetProperty("minecraftUsername").GetString());
+                Assert.Equal(path, item.GetProperty("avatarIco").GetString());
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CustomAvatarUploadStoresOnlyInIsolatedTestFolder()
+    {
+        await Create(UserRole, true);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        db.SiteSettings.Add(new SiteSettingsEntity { UseSkinHeads = false });
+        await db.SaveChangesAsync();
+        var env = app.Services.GetRequiredService<IWebHostEnvironment>();
+        var original = env.ContentRootPath;
+        var folder = Directory.CreateTempSubdirectory("ibcraft-avatar-");
+        try
+        {
+            env.ContentRootPath = folder.FullName;
+            using var data = AvatarForm();
+            var response = await client.PutAsync("/api/auth/update-avatar", data);
+            response.EnsureSuccessStatusCode();
+            var path = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("avatarIco").GetString();
+            Assert.StartsWith("/static/avatars/", path);
+            Assert.Equal(path, (await db.Users.AsNoTracking().SingleAsync()).UserAvatar);
+            Assert.Equal(Path.GetFileName(path), Assert.Single(folder.GetFiles("*", SearchOption.AllDirectories)).Name);
+        }
+        finally
+        {
+            env.ContentRootPath = original;
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task AvatarRejectsUnexpectedBytesBeforeWriting()
     {
         await Create(UserRole, true);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        db.SiteSettings.Add(new SiteSettingsEntity { UseSkinHeads = false });
+        await db.SaveChangesAsync();
         using var data = new MultipartFormDataContent();
         using var body = new ByteArrayContent("invalid image data"u8.ToArray());
         body.Headers.ContentType = new("image/png");

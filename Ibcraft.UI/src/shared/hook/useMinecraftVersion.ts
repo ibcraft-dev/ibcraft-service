@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { fetchPublicSiteSettings } from "./hookAdmin";
+import { createContext, useContext } from "react";
+import type { SocialSettings } from "./hookAdmin";
 
 export const DEFAULT_MINECRAFT_VERSION = "26.2";
 export const DEFAULT_MODPACK_URL = "https://ibifs.ddns.net/Игры/IB-Craft/IB-Craft%20IV.zip?dl";
@@ -17,29 +17,17 @@ export function isSafeModpackUrl(value: string) {
     }
 }
 
+export type PublicSettings = Omit<SocialSettings, "updatedAt">;
+
+export const SiteSettingsContext = createContext<(PublicSettings & {
+    applySettings: (settings: PublicSettings) => void;
+    refreshSettings: () => void;
+}) | null>(null);
+
 export function usePublicSiteSettings() {
-    const [settings, setSettings] = useState({ minecraftVersion: DEFAULT_MINECRAFT_VERSION, modpackUrl: DEFAULT_MODPACK_URL });
-
-    useEffect(() => {
-        let active = true;
-        const refresh = async () => {
-            const response = await fetchPublicSiteSettings();
-            if (!active || response.status !== 200 || !response.data) return;
-            const { minecraftVersion, modpackUrl } = response.data;
-            setSettings(previous => ({
-                minecraftVersion: minecraftVersion && MINECRAFT_VERSION_PATTERN.test(minecraftVersion) ? minecraftVersion : previous.minecraftVersion,
-                modpackUrl: modpackUrl && isSafeModpackUrl(modpackUrl) ? modpackUrl : previous.modpackUrl,
-            }));
-        };
-        void refresh();
-        window.addEventListener("focus", refresh);
-        return () => {
-            active = false;
-            window.removeEventListener("focus", refresh);
-        };
-    }, []);
-
-    return settings;
+    const value = useContext(SiteSettingsContext);
+    if (!value) throw new Error("SiteSettingsProvider is missing");
+    return value;
 }
 
 export function useMinecraftVersion() {

@@ -156,14 +156,12 @@ const fetchUpdateUserAvatar = async (payload: {file: FormData}) => {
             },
             
         );
+        notifyAuthStateChanged();
         return { data: response.data, status: response.status }
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {
-            console.log('Ошибка запроса:', error.response.data.error); 
-            console.log('Сообщение:', error.response.data.message);
             return { data: null, status: error.response.status };
         } else {
-            console.error('Ошибка сети:', error);
             return { data: null, status: 500 };
         } 
     }   
@@ -172,6 +170,7 @@ const fetchUpdateUserAvatar = async (payload: {file: FormData}) => {
 const fetchUpdateNikname = async (payload: { newNikname: string }) => {
     try {
         const response = await api.put('/api/auth/nikname-update', payload);
+        notifyAuthStateChanged();
         return { data: response.data, status: response.status };
     } catch (error) {
         if(axios.isAxiosError(error) && error.response) {

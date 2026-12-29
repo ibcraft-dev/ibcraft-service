@@ -28,7 +28,8 @@ import {
 } from "@hooks/hookUser";
 import { User } from "@hooks/IUser";
 import { useStatus } from "@hooks/useStatus";
-import icouser from "@static/GkSrQGFXUAA0Ar_.png";
+import PlayerAvatar from "@components/PlayerAvatar";
+import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 
 import style from "./profile.module.css";
 
@@ -114,6 +115,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
     );
     const [isNameModalOpen, setIsNameModalOpen] = useState(false);
     const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+    const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [nickname, setNickname] = useState(user.name ?? "");
     const [preview, setPreview] = useState<string | null>(null);
@@ -122,7 +124,8 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
     const mustSetNickname = needsMinecraftNickname(user);
     const displayName = mustSetNickname ? "Нужно задать никнейм" : user.name;
 
-    const avatarSrc = user.avatarIco ? `${process.env.NEXT_PUBLIC_SERVER_URL_HTTP || ""}${user.avatarIco}` : null;
+    const { useSkinHeads, refreshSettings } = usePublicSiteSettings();
+    const canUpload = useSkinHeads === false;
     const isAdmin = user.roles?.includes("Admin") ?? false;
     const isModerator = user.roles?.includes("Moderator") ?? false;
     const userRoleLabel = isAdmin ? "Админ" : isModerator ? "Модератор" : "Обычный пользователь";
@@ -134,6 +137,14 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
             }
         };
     }, [preview]);
+
+    useEffect(() => {
+        if (!canUpload || !isAvatarModalOpen) {
+            setIsAvatarModalOpen(false);
+            setFile(null);
+            setPreview(null);
+        }
+    }, [canUpload, isAvatarModalOpen]);
 
     useEffect(() => {
         if (mustSetNickname) {
@@ -157,32 +168,28 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
         const selectedFile = event.target.files?.[0] ?? null;
         if (selectedFile && (selectedFile.size === 0 || selectedFile.size > 5 * 1024 * 1024 ||
             !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(selectedFile.type))) {
-            if (preview) URL.revokeObjectURL(preview);
             event.target.value = "";
             setFile(null);
             setPreview(null);
-            setMessage("Выберите JPEG, PNG, GIF или WebP размером до 5 МБ.");
+            setAvatarMessage("Выберите JPEG, PNG, GIF или WebP размером до 5 МБ.");
             return;
         }
         setFile(selectedFile);
-        setMessage(null);
-
-        if (preview) {
-            URL.revokeObjectURL(preview);
-        }
+        setAvatarMessage(null);
 
         setPreview(selectedFile ? URL.createObjectURL(selectedFile) : null);
     };
 
     const handleAvatarUpload = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (!canUpload || isSaving) return;
         if (!file) {
-            setMessage("Выберите изображение для загрузки.");
+            setAvatarMessage("Выберите изображение для загрузки.");
             return;
         }
 
         setIsSaving(true);
-        setMessage(null);
+        setAvatarMessage(null);
 
         const formData = new FormData();
         formData.append("file", file);
@@ -195,7 +202,12 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
             setFile(null);
             setPreview(null);
         } else {
-            setMessage("Не получилось обновить аватар.");
+            if (response.status === 403) {
+                refreshSettings();
+                setAvatarMessage("Загрузка аватарок отключена.");
+            } else {
+                setAvatarMessage("Не получилось обновить аватар.");
+            }
         }
 
         setIsSaving(false);
@@ -232,26 +244,20 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                 <section className={style.profileShell}>
                     <div className={style.heroPanel}>
                         <div className={style.avatarWrap}>
-                            {avatarSrc ? (
-                                <Image
-                                    unoptimized
-                                    width={140}
-                                    height={140}
-                                    src={avatarSrc}
-                                    alt=""
-                                    className={style.avatar}
-                                />
-                            ) : (
-                                <Image src={icouser} alt="" className={style.avatar} />
+                            <PlayerAvatar minecraftUsername={user.minecraftUsername} avatarIco={user.avatarIco} size={140} />
+                            {canUpload && (
+                                <button
+                                    className={style.avatarEdit}
+                                    type="button"
+                                    onClick={() => {
+                                        setAvatarMessage(null);
+                                        setIsAvatarModalOpen(true);
+                                    }}
+                                    aria-label="Сменить аватар"
+                                >
+                                    <Camera size={18} />
+                                </button>
                             )}
-                            <button
-                                className={style.avatarEdit}
-                                type="button"
-                                onClick={() => setIsAvatarModalOpen(true)}
-                                aria-label="Сменить аватар"
-                            >
-                                <Camera size={18} />
-                            </button>
                         </div>
 
                         <div className={style.identity}>
@@ -354,7 +360,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                 </form>
             </Modal>
 
-            <Modal label="Аватар" isOpen={isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)}>
+            <Modal label="Аватар" isOpen={canUpload && isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)}>
                 <form className={style.modalForm} onSubmit={handleAvatarUpload}>
                     <h2>Смена аватара</h2>
                     <PrivacyNotice>Аватар может быть доступен по ссылке. Используйте игровое изображение вместо личной фотографии.</PrivacyNotice>
@@ -373,9 +379,9 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                             className={style.preview}
                         />
                     ) : null}
-                    {message ? (
+                    {avatarMessage ? (
                         <p role="alert" className={style.formMessage}>
-                            {message}
+                            {avatarMessage}
                         </p>
                     ) : null}
                     <button type="submit" className={style.primaryButton} disabled={isSaving}>

@@ -17,6 +17,7 @@ type AdminQuestionnaire = {
     userId: string;
     userName?: string | null;
     minecraftUsername?: string | null;
+    avatarIco?: string | null;
     age: number;
     playingTime: string;
     acceptRule: boolean;

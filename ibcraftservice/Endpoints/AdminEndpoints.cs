@@ -71,6 +71,8 @@ public static class AdminEndpoints
             id = user.Id,
             email = user.Email,
             name = user.Nikname ?? user.UserName ?? user.Email,
+            minecraftUsername = user.Nikname,
+            avatarIco = user.UserAvatar,
             roles
         });
     }
@@ -100,6 +102,8 @@ public static class AdminEndpoints
             id = user.Id,
             email = user.Email,
             name = user.Nikname ?? user.UserName ?? user.Email,
+            minecraftUsername = user.Nikname,
+            avatarIco = user.UserAvatar,
             roles
         });
     }
@@ -380,6 +384,7 @@ public static class AdminEndpoints
             telegramUrl = settings.TelegramUrl,
             discordUrl = settings.DiscordUrl,
             minecraftVersion = settings.MinecraftVersion,
+            useSkinHeads = settings.UseSkinHeads,
             modpackUrl = settings.ModpackUrl,
             updatedAt = settings.UpdatedAtUtc
         });
@@ -394,6 +399,7 @@ public static class AdminEndpoints
             telegramUrl = settings.TelegramUrl,
             discordUrl = settings.DiscordUrl,
             minecraftVersion = settings.MinecraftVersion,
+            useSkinHeads = settings.UseSkinHeads,
             modpackUrl = settings.ModpackUrl
         });
     }
@@ -435,15 +441,27 @@ public static class AdminEndpoints
         {
             settings.ModpackUrl = modpackUrl;
         }
+        if (request.UseSkinHeads is bool useSkinHeads)
+        {
+            settings.UseSkinHeads = useSkinHeads;
+        }
         settings.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        return Results.Ok(new { telegramUrl, discordUrl, minecraftVersion = settings.MinecraftVersion, modpackUrl = settings.ModpackUrl, updatedAt = settings.UpdatedAtUtc });
+        return Results.Ok(new
+        {
+            telegramUrl,
+            discordUrl,
+            minecraftVersion = settings.MinecraftVersion,
+            modpackUrl = settings.ModpackUrl,
+            useSkinHeads = settings.UseSkinHeads,
+            updatedAt = settings.UpdatedAtUtc
+        });
     }
 
     private static async Task<SiteSettingsEntity> GetOrCreateSiteSettings(IbCraftDbContext db)
     {
-        var settings = await db.SiteSettings.FirstOrDefaultAsync();
+        var settings = await db.CurrentSiteSettings.FirstOrDefaultAsync();
         if (settings is not null)
         {
             return settings;
@@ -485,6 +503,7 @@ public static class AdminEndpoints
             id = user.Id,
             username = user.Nikname ?? "Без ника",
             minecraftUsername = user.Nikname,
+            avatarIco = user.UserAvatar,
             email = user.Email ?? string.Empty,
             createdAt = user.Created_at == DateTime.MinValue ? (DateTime?)null : DateTime.SpecifyKind(user.Created_at, DateTimeKind.Utc),
             role = AccountActor.HighestRole(roles),
@@ -508,5 +527,10 @@ public static class AdminEndpoints
     public sealed record AdminBanUserRequest(bool IsBanned);
 
     [method: JsonConstructor]
-    public sealed record SocialSettingsRequest(string? TelegramUrl, string? DiscordUrl, string? MinecraftVersion = null, string? ModpackUrl = null);
+    public sealed record SocialSettingsRequest(
+        string? TelegramUrl,
+        string? DiscordUrl,
+        string? MinecraftVersion = null,
+        string? ModpackUrl = null,
+        bool? UseSkinHeads = null);
 }

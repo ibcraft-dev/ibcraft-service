@@ -32,7 +32,6 @@
   width: calc(clamp(80px, 10vw, 140px) + 6px);
   padding: 0 6px 6px 0;
 }
-.avatar,
 .preview {
   width: 100%;
   aspect-ratio: 1;

@@ -1,14 +1,17 @@
 .avatar {
-  display: inline-grid;
+  display: grid;
+  max-width: 100%;
+  aspect-ratio: 1;
+  align-self: center;
+  line-height: 1;
   place-items: center;
   position: relative;
   flex: none;
   isolation: isolate;
-  border-radius: 12px;
+  border-radius: 25%;
   overflow: hidden;
   background: linear-gradient(140deg, #674591, #453767);
   color: white;
-  font-size: 0.95rem;
   font-weight: 650;
   box-shadow: 0 0 0 1px #ffffff38;
 }
@@ -18,5 +21,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.avatar[data-head="true"] img {
   image-rendering: pixelated;
 }

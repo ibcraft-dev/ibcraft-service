@@ -3,6 +3,7 @@ import "@styles/reset.css";
 import "@styles/globals.css";
 import "boxicons/css/boxicons.min.css";
 import { AlertProvider } from "@components/alert/alertContext";
+import SiteSettingsProvider from "@components/SiteSettingsProvider";
 import ConditionalHeader from "@components/ConditionalHeader";
 import ConditionalFooter from "@components/ConditionalFooter";
 
@@ -27,9 +28,11 @@ export default function RootLayout({
         <html lang="ru">
             <body>
                 <AlertProvider>
-                    <ConditionalHeader />
-                    {children}
-                    <ConditionalFooter />
+                    <SiteSettingsProvider>
+                        <ConditionalHeader />
+                        {children}
+                        <ConditionalFooter />
+                    </SiteSettingsProvider>
                 </AlertProvider>
             </body>
         </html>

@@ -24,7 +24,7 @@ public static class AuthUserEndpoints
         group.MapPost("logout", Logout);
         group.MapGet("get-me", GetMe).RequireAuthorization();
         group.MapPut("nikname-update", UpdateNikname).RequireAuthorization();
-        group.MapPut("update-avatar", UpdateAvatar).RequireAuthorization().DisableAntiforgery()
+        group.MapPut("update-avatar", UpdateAvatar).RequireAuthorization("CustomAvatar").DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(AvatarFile.MaxBytes + 65536));
         group.MapPost("refresh", ResetRefreshToken);
         group.MapDelete("delete-user", DeleteUser).RequireAuthorization();
@@ -270,6 +270,7 @@ public static class AuthUserEndpoints
             {
                 id = user.Id,
                 name = user.Nikname,
+                minecraftUsername = user.Nikname,
                 avatarIco = user.UserAvatar,
                 roles,
                 isBanned,

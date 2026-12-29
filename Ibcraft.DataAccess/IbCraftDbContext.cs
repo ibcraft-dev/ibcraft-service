@@ -19,9 +19,15 @@ namespace Ibcraft.DataAccess
         public DbSet<AdminNotificationEntity> AdminNotifications { get; set; }
         public DbSet<SiteSettingsEntity> SiteSettings { get; set; }
 
+        // Settings and authorization must use the same row, even on older installations.
+        public IQueryable<SiteSettingsEntity> CurrentSiteSettings =>
+            SiteSettings.OrderByDescending(x => x.UpdatedAtUtc).ThenBy(x => x.Id);
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<SiteSettingsEntity>().Property(x => x.UseSkinHeads)
+                .HasDefaultValue(true).HasSentinel(true);
         }
     }
 }

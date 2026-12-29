@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpen, CircleHelp, Compass, LogIn, LogOut, Menu, UserRound } from "lucide-react";
+import { BookOpen, CircleHelp, Compass, LogIn, LogOut, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import Cookies from "js-cookie";
 import logo from "@static/logo.svg";
 import { AUTH_STATE_CHANGED_EVENT, fetchLogout, fetchUser } from "@hooks/hookUser";
-import { fetchPublicSiteSettings } from "@hooks/hookAdmin";
+import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
+import PlayerAvatar from "../PlayerAvatar";
 import type { User } from "@hooks/IUser";
 import Modal from "../Modal";
 import style from "./header.module.css";
@@ -23,7 +24,7 @@ export default function Header() {
     const [open, setOpen] = useState(false);
     const [hidden, setHidden] = useState(false);
     const [user, setUser] = useState<User | null>(null);
-    const [social, setSocial] = useState({ telegramUrl: "/telegram", discordUrl: "/discord" });
+    const social = usePublicSiteSettings();
     const path = usePathname();
     const close = () => setOpen(false);
 
@@ -37,9 +38,6 @@ export default function Header() {
         };
         setHidden(Cookies.get("hidden") === "true");
         void loadUser();
-        void fetchPublicSiteSettings().then(({ status, data }) => {
-            if (active && status === 200 && data) setSocial(data);
-        });
         media.addEventListener("change", close);
         window.addEventListener("pageshow", close);
         window.addEventListener("popstate", close);
@@ -87,17 +85,7 @@ export default function Header() {
                             onClick={close}
                             aria-label={"Профиль " + (user.name || "игрока")}
                         >
-                            {user.avatarIco ? (
-                                <Image
-                                    unoptimized
-                                    width={26}
-                                    height={26}
-                                    src={(process.env.NEXT_PUBLIC_SERVER_URL_HTTP || "") + user.avatarIco}
-                                    alt=""
-                                />
-                            ) : (
-                                <UserRound size={18} />
-                            )}
+                            <PlayerAvatar minecraftUsername={user.minecraftUsername} avatarIco={user.avatarIco} size={26} />
                             <span>{user.name || "Профиль"}</span>
                         </Link>
                         <button

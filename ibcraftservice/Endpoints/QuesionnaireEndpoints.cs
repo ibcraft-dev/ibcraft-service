@@ -109,7 +109,7 @@ namespace ibcraft.API.Endpoints
                 data.AdequacyLevel,
                 data.Description,
                 data.Status
-            );
+            ) { MinecraftUsername = user?.Nikname, AvatarIco = user?.UserAvatar };
             return Results.Ok(response);
         }
 
@@ -157,12 +157,13 @@ namespace ibcraft.API.Endpoints
             var userIds = quer.Select(q => q.UserId).ToHashSet();
             var users = await userManager.Users
                 .Where(user => userIds.Contains(user.Id))
-                .ToDictionaryAsync(user => user.Id, user => user.Nikname);
+                .Select(user => new { user.Id, user.Nikname, user.UserAvatar })
+                .ToDictionaryAsync(user => user.Id);
 
             var response = quer.Select(q => new QuesionnaireResponse(
                 q.Id, 
                 q.UserId,
-                users.GetValueOrDefault(q.UserId),
+                users.GetValueOrDefault(q.UserId)?.Nikname,
                 q.Age, 
                 q.PlayingTime, 
                 q.AcceptRule, 
@@ -171,7 +172,11 @@ namespace ibcraft.API.Endpoints
                 q.BuildingLevel, 
                 q.AdequacyLevel, 
                 q.Description, 
-                q.Status) { MinecraftUsername = users.GetValueOrDefault(q.UserId) });
+                q.Status)
+            {
+                MinecraftUsername = users.GetValueOrDefault(q.UserId)?.Nikname,
+                AvatarIco = users.GetValueOrDefault(q.UserId)?.UserAvatar
+            });
 
             return Results.Ok(response);
         }
