@@ -2,7 +2,7 @@
 import AdminSideNav from "@components/adminDashboardComponents/adminSideNav";
 import styles from "@components/adminDashboardComponents/adminSideNav.module.css";
 import Loader from "@components/Loader";
-import { fetchAdminMe } from "@hooks/hookAdmin";
+import { fetchAdminMe, type AdminUser } from "@hooks/hookAdmin";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 
@@ -10,11 +10,12 @@ export default function AdminLayout({ children }: Readonly<{ children: React.Rea
     const pathname = usePathname();
     const router = useRouter();
     const isLoginPage = pathname === "/admin/login";
-    const [isAllowed, setIsAllowed] = useState(false);
+    const requiresAdministrator = pathname === "/admin/settings";
+    const [staff, setStaff] = useState<AdminUser | null>(null);
 
     useEffect(() => {
         if (isLoginPage) {
-            setIsAllowed(false);
+            setStaff(null);
             return;
         }
 
@@ -28,26 +29,30 @@ export default function AdminLayout({ children }: Readonly<{ children: React.Rea
                 return;
             }
 
-            if (response.status !== 200) {
+            if (response.status !== 200 || !response.data) {
                 router.replace("/");
                 return;
             }
 
-            setIsAllowed(true);
+            if (requiresAdministrator && !response.data.roles.includes("Admin")) {
+                router.replace("/admin/home");
+                return;
+            }
+            setStaff(response.data);
         };
 
-        setIsAllowed(false);
+        setStaff(null);
         void checkAdmin();
         return () => {
             active = false;
         };
-    }, [isLoginPage, router]);
+    }, [isLoginPage, requiresAdministrator, router]);
 
     if (isLoginPage) {
         return <div className={styles.shell}>{children}</div>;
     }
 
-    if (!isAllowed) {
+    if (!staff || (requiresAdministrator && !staff.roles.includes("Admin"))) {
         return <Loader />;
     }
 
@@ -73,7 +78,7 @@ export default function AdminLayout({ children }: Readonly<{ children: React.Rea
                     </filter>
                 </defs>
             </svg>
-            <AdminSideNav />
+            <AdminSideNav canManageSettings={staff.roles.includes("Admin")} />
             <main className={styles.home}>{children}</main>
         </div>
     );

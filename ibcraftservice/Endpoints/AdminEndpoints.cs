@@ -26,17 +26,17 @@ public static class AdminEndpoints
         group.MapPost("logout", Logout);
         group.MapGet("me", Me).RequireAuthorization("AdminOnly");
         group.MapGet("users", Users).RequireAuthorization("AdminOnly");
-        group.MapPut("users/{id:guid}", UpdateUser).RequireAuthorization("AdminOnly");
-        group.MapPatch("users/{id:guid}/password", UpdateUserPassword).RequireAuthorization("AdminOnly");
+        group.MapPut("users/{id:guid}", UpdateUser).RequireAuthorization("AdministratorOnly");
+        group.MapPatch("users/{id:guid}/password", UpdateUserPassword).RequireAuthorization("AdministratorOnly");
         group.MapPatch("users/{id:guid}/ban", ToggleUserBan).RequireAuthorization("AdminOnly");
-        group.MapDelete("users/{id:guid}", DeleteUser).RequireAuthorization("AdminOnly");
+        group.MapDelete("users/{id:guid}", DeleteUser).RequireAuthorization("AdministratorOnly");
         group.MapGet("notifications", GetNotifications).RequireAuthorization("AdminOnly");
         group.MapGet("notifications/unread-count", GetUnreadNotificationCount).RequireAuthorization("AdminOnly");
         group.MapPatch("notifications/{id:guid}/read", MarkNotificationRead).RequireAuthorization("AdminOnly");
         group.MapPost("notifications/read-all", MarkAllNotificationsRead).RequireAuthorization("AdminOnly");
         group.MapGet("stats", GetStats).RequireAuthorization("AdminOnly");
-        group.MapGet("settings/social", GetSocialSettings).RequireAuthorization("AdminOnly");
-        group.MapPut("settings/social", UpdateSocialSettings).RequireAuthorization("AdminOnly");
+        group.MapGet("settings/social", GetSocialSettings).RequireAuthorization("AdministratorOnly");
+        group.MapPut("settings/social", UpdateSocialSettings).RequireAuthorization("AdministratorOnly");
         publicGroup.MapGet("settings", GetPublicSiteSettings);
 
         return builder;
@@ -260,7 +260,7 @@ public static class AdminEndpoints
         [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db) =>
         WithAccount(id, context, userManager, db, async (user, _, _, permissions) =>
         {
-            if (!permissions.CanModerate) return Results.Forbid();
+            if (!permissions.CanDelete) return Results.Forbid();
             var deleted = await userManager.DeleteAsync(user);
             return deleted.Succeeded ? Results.Ok() : IdentityError(deleted);
         });

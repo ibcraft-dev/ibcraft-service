@@ -5,7 +5,7 @@ using static ibcraft.API.Endpoints.AdminEndpoints;
 
 namespace ibcraft.API.Endpoints;
 
-internal sealed record AccountPermissions(bool CanEdit, bool CanChangeRole, bool CanModerate);
+internal sealed record AccountPermissions(bool CanEdit, bool CanChangeRole, bool CanModerate, bool CanDelete);
 
 internal sealed record AccountActor(Guid Id, bool IsAdmin)
 {
@@ -31,10 +31,11 @@ internal sealed record AccountActor(Guid Id, bool IsAdmin)
     {
         var self = Id == targetId;
         var target = HighestRole(targetRoles);
-        var canEdit = self || IsAdmin || target == UserRole;
+        var canModerate = !self && (target == UserRole || (IsAdmin && target == ModeratorRole));
         return new AccountPermissions(
-            CanEdit: canEdit,
+            CanEdit: IsAdmin,
             CanChangeRole: !self && IsAdmin,
-            CanModerate: !self && canEdit && target != AdminRole);
+            CanModerate: canModerate,
+            CanDelete: IsAdmin && canModerate);
     }
 }

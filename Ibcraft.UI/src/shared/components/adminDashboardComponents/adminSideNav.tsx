@@ -28,7 +28,7 @@ const routes = [
     { href: "/admin/settings", title: "Настройки", Icon: Settings2 },
 ];
 
-export default function AdminSideNav() {
+export default function AdminSideNav({ canManageSettings }: { canManageSettings: boolean }) {
     const [collapsed, setCollapsed] = useState(false);
     const [open, setOpen] = useState(false);
     const [unread, setUnread] = useState(0);
@@ -79,7 +79,7 @@ export default function AdminSideNav() {
 
     const navigation = (
         <nav aria-label="Администрирование" className={style.nav}>
-            {routes.map(({ href, title, Icon }) => {
+            {routes.filter(route => route.href !== "/admin/settings" || canManageSettings).map(({ href, title, Icon }) => {
                 const count = href === "/admin/notifications" ? unread : 0;
                 return (
                     <Link

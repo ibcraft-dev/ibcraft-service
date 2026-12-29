@@ -132,9 +132,9 @@ public sealed class AdminApiTests : IAsyncLifetime
     [InlineData("Moderator","User,Admin","User",403)]
     [InlineData("Moderator","User","Moderator",403)]
     [InlineData("Moderator","","Admin",403)]
-    [InlineData("Moderator","User"," admin ",400)]
-    [InlineData("Moderator","User",null,200)]
-    [InlineData("Moderator","self",null,200)]
+    [InlineData("Moderator","User"," admin ",403)]
+    [InlineData("Moderator","User",null,403)]
+    [InlineData("Moderator","self",null,403)]
     [InlineData("Admin","self",null,200)]
     [InlineData("User","User","Admin",403)]
     public async Task RoleMatrix(string actorRole, string targetRole, string? role, int expected)
@@ -176,6 +176,54 @@ public sealed class AdminApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(url, new { nickname = "Changed", email = "changed@example.test" })).StatusCode);
         Assert.True(before == await Snapshot(target.Id));
+    }
+
+    [Fact]
+    public async Task ModeratorWithStaleUserClaimCanEnterModerateAndProcessApplicationsButCannotManageAccountsOrSettings()
+    {
+        var moderator = await Create(ModeratorRole, true);
+        client.DefaultRequestHeaders.Remove("TestRole");
+        client.DefaultRequestHeaders.Add("TestRole", UserRole); // Role assignment happened after login.
+        var me = await client.GetFromJsonAsync<JsonElement>(Api + "me");
+        Assert.Contains(me.GetProperty("roles").EnumerateArray(), role => role.GetString() == ModeratorRole);
+
+        var target = await Create(UserRole);
+        var otherModerator = await Create(ModeratorRole);
+        var administrator = await Create(AdminRole);
+        var before = await Snapshot(target.Id);
+        var url = Api + "users/" + target.Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(url, new { nickname = "Changed", email = "changed@example.invalid" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(url, new { nickname = "Changed", email = "changed@example.invalid", role = ModeratorRole })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PatchAsJsonAsync(url + "/password", new { password, confirmPassword = password })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(url)).StatusCode);
+        Assert.Equal(before, await Snapshot(target.Id));
+
+        var people = await client.GetFromJsonAsync<JsonElement[]>(Api + "users");
+        var permissions = people!.Single(u => u.GetProperty("id").GetGuid() == target.Id).GetProperty("permissions");
+        Assert.False(permissions.GetProperty("canEdit").GetBoolean());
+        Assert.False(permissions.GetProperty("canChangeRole").GetBoolean());
+        Assert.False(permissions.GetProperty("canDelete").GetBoolean());
+        Assert.True(permissions.GetProperty("canModerate").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await client.PatchAsJsonAsync(url + "/ban", new { isBanned = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PatchAsJsonAsync(url + "/ban", new { isBanned = false })).StatusCode);
+        foreach (var privileged in new[] { moderator, otherModerator, administrator })
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PatchAsJsonAsync(Api + "users/" + privileged.Id + "/ban", new { isBanned = true })).StatusCode);
+
+        var settings = Api + "settings/social";
+        var publicBefore = await client.GetFromJsonAsync<JsonElement>("/api/site/settings");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(settings)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(settings, new { telegramUrl = "/new", discordUrl = "/new", minecraftVersion = "26.2" })).StatusCode);
+        Assert.Equal(publicBefore.ToString(), (await client.GetFromJsonAsync<JsonElement>("/api/site/settings")).ToString());
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        var application = new QuestionnairePlayerEntity { Id = Guid.NewGuid(), UserId = target.Id, Age = 19, Status = "Pending", Description = "Synthetic application" };
+        db.Questions.Add(application);
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/questionnaire/getall")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync("/api/questionnaire/" + application.Id + "/approved", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync("/api/questionnaire/" + application.Id + "/reject", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Api + "stats")).StatusCode);
     }
 
     [Fact]

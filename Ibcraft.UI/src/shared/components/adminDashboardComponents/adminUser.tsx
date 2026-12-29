@@ -72,6 +72,7 @@ export default function AdminUsers() {
     };
 
     const handleBanToggle = async (user: AdminManagedUser) => {
+        if (!user.permissions.canModerate) return;
         setOpenMenuId(null);
         const nextBannedState = !user.isBanned;
         const response = await toggleAdminUserBan(user.id, nextBannedState);
@@ -88,6 +89,7 @@ export default function AdminUsers() {
     };
 
     const handleDelete = async (user: AdminManagedUser) => {
+        if (!user.permissions.canDelete) return;
         setOpenMenuId(null);
 
         if (!window.confirm(`Удалить пользователя ${user.username}?`)) {
@@ -218,11 +220,12 @@ export default function AdminUsers() {
                                                 {user.permissions.canEdit ? "Изменить" : "Посмотреть"}
                                             </button>
                                             {user.permissions.canModerate && (
-                                                <>
-                                                    <button type="button" onClick={() => handleBanToggle(user)}>
-                                                        <Ban size={16} />
-                                                        {user.isBanned ? "Разбанить" : "Забанить"}
-                                                    </button>
+                                                <button type="button" onClick={() => handleBanToggle(user)}>
+                                                    <Ban size={16} />
+                                                    {user.isBanned ? "Разбанить" : "Забанить"}
+                                                </button>
+                                            )}
+                                            {user.permissions.canDelete && (
                                                     <button
                                                         type="button"
                                                         className={style.dangerAction}
@@ -231,7 +234,6 @@ export default function AdminUsers() {
                                                         <Trash2 size={16} />
                                                         Удалить
                                                     </button>
-                                                </>
                                             )}
                                         </div>
                                     )}

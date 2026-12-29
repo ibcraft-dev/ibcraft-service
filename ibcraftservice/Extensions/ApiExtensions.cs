@@ -1,4 +1,4 @@
-﻿using Ibcraft.Application.Entity;
+using Ibcraft.Application.Entity;
 using Microsoft.AspNetCore.Identity;
 using Ibcraft.DataAccess;
 using Ibcraft.Infrastructure;
@@ -161,12 +161,19 @@ namespace ibcraft.API.Extensions
             {
                 options.AddPolicy("AdminOnly", policy => policy
                     .RequireAuthenticatedUser()
-                    .RequireRole(AdminEndpoints.AdminRole, AdminEndpoints.ModeratorRole)
                     .RequireAssertion(async context =>
                     {
                         if (context.Resource is not HttpContext http) return false;
                         var users = http.RequestServices.GetRequiredService<UserManager<UserEntity>>();
                         return await AccountActor.Resolve(context.User, users) != null;
+                    }));
+                options.AddPolicy("AdministratorOnly", policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(async context =>
+                    {
+                        if (context.Resource is not HttpContext http) return false;
+                        var users = http.RequestServices.GetRequiredService<UserManager<UserEntity>>();
+                        return await AccountActor.Resolve(context.User, users) is { IsAdmin: true };
                     }));
             });
         }

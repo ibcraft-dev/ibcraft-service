@@ -259,6 +259,12 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                         </div>
 
                         <div className={style.actions}>
+                            {(isAdmin || isModerator) && (
+                                <Link href="/admin/home" className={style.secondaryButton}>
+                                    <ShieldAlert size={18} />
+                                    Панель управления
+                                </Link>
+                            )}
                             <button
                                 type="button"
                                 className={style.secondaryButton}

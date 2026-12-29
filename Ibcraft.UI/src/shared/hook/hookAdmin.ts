@@ -15,7 +15,7 @@ type AdminManagedUser = {
     email: string;
     createdAt: string | null;
     minecraftUsername: string | null;
-    permissions: { canEdit: boolean; canChangeRole: boolean; canModerate: boolean };
+    permissions: { canEdit: boolean; canChangeRole: boolean; canModerate: boolean; canDelete: boolean };
     role: string;
     roles: string[];
     isBanned: boolean;
