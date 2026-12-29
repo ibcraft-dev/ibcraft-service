@@ -70,7 +70,7 @@ export default function AdminSideNav() {
 
     const brand = (
         <Link onClick={close} className={style.brand} href="/admin/home" aria-label="IB-Craft, обзор">
-            <Image src="/logo_new.jpg" alt="" width={40} height={40} />
+            <Image src="/ib-craft-icon.png" alt="" width={40} height={40} />
             <span>
                 IB-Craft <small>Управление</small>
             </span>
