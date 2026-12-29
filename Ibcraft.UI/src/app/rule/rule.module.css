@@ -133,3 +133,21 @@
     padding: 10px 12px;
   }
 }
+
+/* Desktop navigation is always visible; on phones the table of contents is compact. */
+.sidebar .toggle { display: none; }
+.navTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.article h2[id] { scroll-margin-top: calc(var(--header) + 1.25rem); }
+.article { overflow-wrap: anywhere; }
+@media (max-width: 820px) {
+  .navTitle { display: none; }
+  .sidebar .toggle { display: flex; }
+  .navCollapsed { display: none; }
+}
