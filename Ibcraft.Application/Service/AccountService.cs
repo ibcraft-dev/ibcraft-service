@@ -16,8 +16,12 @@ namespace Ibcraft.Application.Service
         private readonly IAuthProvider _authProvider;
 
 
-        public AccountService(IUserRepository userRepository, IAuthProvider authProvider, UserManager<UserEntity> userManager)
+        private readonly TimeProvider _clock;
+
+        public AccountService(IUserRepository userRepository, IAuthProvider authProvider,
+            UserManager<UserEntity> userManager, TimeProvider? clock = null)
         {
+            _clock = clock ?? TimeProvider.System;
             _userRepository = userRepository;
             _authProvider = authProvider;
             _userManager = userManager;
@@ -58,7 +62,7 @@ namespace Ibcraft.Application.Service
                 throw new LoginFailedException(loginRequest.Nikname);
             }
 
-            await SignInUserAsync(user);
+            await StartSessionAsync(user);
         }
 
         public async Task RefreshTokenAsync(string? refreshToken)
@@ -75,11 +79,12 @@ namespace Ibcraft.Application.Service
                 throw new RefreshTokenException("Unable to retrieve user for refresh token");
             }
 
-            if (user.TokenExpiration is null || user.TokenExpiration <= DateTime.UtcNow ||
+            if (user.TokenExpiration is not DateTime end || end <= _clock.GetUtcNow().UtcDateTime ||
                 await _userManager.IsLockedOutAsync(user))
                 throw new RefreshTokenException("Session expired.");
 
-            await SignInUserAsync(user);
+            // Rotation replaces the credential without moving the original deadline.
+            await IssueSessionAsync(user, DateTime.SpecifyKind(end, DateTimeKind.Utc));
         }
 
         public async Task LoginWithGoogleAsync(ClaimsPrincipal? claimsPrincipal)
@@ -163,7 +168,7 @@ namespace Ibcraft.Application.Service
             if (string.IsNullOrWhiteSpace(user.UserAvatar) && !string.IsNullOrWhiteSpace(avatarUrl))
                 user.UserAvatar = avatarUrl;
 
-            await SignInUserAsync(user);
+            await StartSessionAsync(user);
         }
 
         private static string CreateExternalUserName(string provider, string providerKey)
@@ -177,23 +182,23 @@ namespace Ibcraft.Application.Service
                 : userName[..UserEntityFactory.MAX_NIKNAME_LENGTH];
         }
         
-        private async Task SignInUserAsync(UserEntity user)
+        public Task<IList<string>> StartSessionAsync(UserEntity authenticatedUser) =>
+            IssueSessionAsync(authenticatedUser, _clock.GetUtcNow().UtcDateTime.AddDays(7));
+
+        private async Task<IList<string>> IssueSessionAsync(UserEntity user, DateTime end)
         {
             var roles = await _userManager.GetRolesAsync(user);
+            user.RefreshToken = _authProvider.GenerateRefreshToken();
+            user.TokenExpiration = end;
             var (jwtToken, expirationDateInUtc) = _authProvider.GenerateToken(user, roles);
-
-            var refreshToken = _authProvider.GenerateRefreshToken();
-            var refreshTokenExpirationDateInUtc = DateTime.UtcNow.AddDays(7);
-
-            user.RefreshToken = refreshToken;
-            user.TokenExpiration = refreshTokenExpirationDateInUtc;
 
             // Never send a new cookie if another request won the refresh race.
             if (!(await _userManager.UpdateAsync(user)).Succeeded)
                 throw new RefreshTokenException("Session changed.");
 
             _authProvider.WriteAuthTokenAsHttpOnlyCookie("ACCESS_TOKEN", jwtToken, expirationDateInUtc);
-            _authProvider.WriteAuthTokenAsHttpOnlyCookie("REFRESH_TOKEN", user.RefreshToken, refreshTokenExpirationDateInUtc);
+            _authProvider.WriteAuthTokenAsHttpOnlyCookie("REFRESH_TOKEN", user.RefreshToken, end);
+            return roles;
         }
     }
 }  

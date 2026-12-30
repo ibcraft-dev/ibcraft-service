@@ -140,6 +140,7 @@ namespace ibcraft.API.Extensions
                     ValidateIssuer = true,
                     ValidateAudience = true,
                     ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero,
                     ValidateIssuerSigningKey = true,
                     ValidIssuer = jwtOptions.Issuer,
                     ValidAudience = jwtOptions.Audience,
@@ -148,6 +149,13 @@ namespace ibcraft.API.Extensions
 
                 options.Events = new JwtBearerEvents
                 {
+                    OnChallenge = context =>
+                    {
+                        // An anonymous header probe should not trigger another request.
+                        if (!context.Request.Cookies.ContainsKey("REFRESH_TOKEN"))
+                            context.Response.Headers["X-IBCraft-Refresh"] = "none";
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = async context =>
                     {
                         var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<UserEntity>>();

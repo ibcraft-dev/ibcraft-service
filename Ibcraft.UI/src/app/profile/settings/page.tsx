@@ -83,7 +83,7 @@ export default function ProfileSettings() {
             <div className={style.layout}>
                 <Details user={user} update={setUser} />
                 <div className={style.controls}>
-                    <section>
+                    <section className={style.nickname}>
                         <h2>Никнейм в Minecraft</h2>
                         {user.canEditNickname ? <>
                             <p>До одобрения заявки ник можно менять. От 3 до 16 символов, латиница, цифры и знак подчёркивания.</p>

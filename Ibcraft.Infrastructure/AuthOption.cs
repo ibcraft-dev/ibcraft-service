@@ -8,6 +8,9 @@ namespace Ibcraft.Infrastructure
         public string Issuer { get; set; } = string.Empty;
         public string Audience {  get; set; } = string.Empty;
         public string SecretKey {  get; set; } = string.Empty;
-        public int ExpiresHours { get; set; }
+        public int? AccessTokenMinutes { get; set; }
+        // Older deployments called this ExpiresHours but always used minutes.
+        public int? ExpiresHours { get; set; }
+        public int AccessLifetimeMinutes => Math.Clamp(AccessTokenMinutes ?? ExpiresHours ?? 30, 1, 60);
     }
 }

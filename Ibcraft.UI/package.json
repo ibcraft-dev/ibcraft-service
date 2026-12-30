@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsc src/shared/lib/requestStats.ts src/shared/lib/season.ts src/shared/lib/playerAvatar.ts --skipLibCheck --target es2020 --module commonjs --outDir .next/tests && node --test requestStats.test.mjs season.test.mjs playerAvatar.test.mjs"
+    "test": "tsc src/shared/lib/requestStats.ts src/shared/lib/season.ts src/shared/lib/playerAvatar.ts --skipLibCheck --target es2020 --module commonjs --outDir .next/tests && node --test requestStats.test.mjs season.test.mjs playerAvatar.test.mjs session.test.mjs"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.2.0",

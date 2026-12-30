@@ -716,6 +716,7 @@ public sealed class AdminApiTests : IAsyncLifetime
         services.AddHttpContextAccessor();
         services.AddScoped<IAuthProvider, AuthProvider>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IAccountService, AccountService>();
         await using var jwtApp = builder.Build();
         jwtApp.UseAuthentication();
         jwtApp.UseAuthorization();
@@ -724,7 +725,9 @@ public sealed class AdminApiTests : IAsyncLifetime
         using var http = jwtApp.GetTestClient();
         var login = await http.PostAsJsonAsync(Api + "login", new { admin.Email, password });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        http.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        var cookies = login.Headers.GetValues("Set-Cookie").Select(value => value.Split(';')[0]).ToArray();
+        Assert.Contains(cookies, c => c.StartsWith("REFRESH_TOKEN="));
+        http.DefaultRequestHeaders.Add("Cookie", string.Join("; ", cookies));
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(Api + "me")).StatusCode);
         var changed = logout
             ? await http.PostAsync(Api + "logout", null)
@@ -745,6 +748,8 @@ public sealed class AdminApiTests : IAsyncLifetime
         var token = await db.Users.Where(u => u.Id == user.Id).Select(u => u.RefreshToken).SingleAsync();
         Assert.NotEmpty(token);
         client.DefaultRequestHeaders.Add("Cookie", "REFRESH_TOKEN=" + token);
+        client.DefaultRequestHeaders.Add("Origin", "https://app.example.test");
+        client.DefaultRequestHeaders.Add("X-IBCraft-Refresh", "1");
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/auth/refresh", null)).StatusCode);
     }

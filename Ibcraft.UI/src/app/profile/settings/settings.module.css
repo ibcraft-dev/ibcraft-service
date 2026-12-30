@@ -89,15 +89,15 @@
 .controls p {
   margin: 8px 0 16px;
 }
-.controls form {
+.nickname > form {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
   gap: 10px;
 }
-.controls form input {
+.nickname > form input {
   min-width: 0;
 }
-.controls form [role=alert] {
+.nickname > form [role=alert] {
   grid-column: 1/-1;
   order: 1;
   color: #ffbccf;
@@ -132,6 +132,32 @@
   cursor: not-allowed;
   box-shadow: none;
 }
+.controls .confirm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.confirm > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.controls .confirm h2 {
+  padding-inline-end: 44px;
+  font-size: clamp(1.2rem, 1rem + 1.1vw, 1.5rem);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.controls .confirm p {
+  margin: 0;
+}
+.confirm button {
+  width: 100%;
+  white-space: normal;
+}
 .confirm label {
   display: grid;
   gap: 8px;
@@ -165,7 +191,7 @@
   .details dt { margin-top: 12px; }
   .details dd { text-align: left; }
   .id { justify-content: space-between; }
-  .controls form { grid-template-columns: minmax(0, 1fr); }
+  .nickname > form { grid-template-columns: minmax(0, 1fr); }
   .provider { grid-template-columns: 32px minmax(0, 1fr); }
   .provider button { grid-column: 1/-1; }
 }

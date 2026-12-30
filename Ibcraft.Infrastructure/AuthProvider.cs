@@ -16,8 +16,11 @@ namespace Ibcraft.Infrastructure
         private readonly AuthOption _authOption;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public AuthProvider(IOptions<AuthOption> authOption, IHttpContextAccessor httpContextAccessor)
+        private readonly TimeProvider _clock;
+
+        public AuthProvider(IOptions<AuthOption> authOption, IHttpContextAccessor httpContextAccessor, TimeProvider? clock = null)
         {
+            _clock = clock ?? TimeProvider.System;
             _authOption = authOption.Value;
             _httpContextAccessor = httpContextAccessor;
         }
@@ -45,7 +48,9 @@ namespace Ibcraft.Infrastructure
                 claims.Add(new Claim(ClaimTypes.Role, role));
             }
 
-            var expires = DateTime.UtcNow.AddMinutes(_authOption.ExpiresHours);
+            var expires = _clock.GetUtcNow().UtcDateTime.AddMinutes(_authOption.AccessLifetimeMinutes);
+            if (user.TokenExpiration is DateTime end && end < expires)
+                expires = DateTime.SpecifyKind(end, DateTimeKind.Utc);
 
             var token = new JwtSecurityToken(
                 issuer: _authOption.Issuer,

@@ -1,5 +1,5 @@
 import axios from "axios";
-import api from "../api/api";
+import api, { endSession } from "../api/api";
 import type { AdminStats } from "../lib/requestStats";
 
 type AdminUser = {
@@ -58,7 +58,6 @@ const fetchAdminMe = async () => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin auth check failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -72,21 +71,19 @@ const fetchAdminLogin = async (payload: { email: string; password: string }) => 
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin login failed:", error);
         return { data: null, status: 500 };
     }
 };
 
 const fetchAdminLogout = async () => {
     try {
-        const response = await api.post("/api/admin/logout");
+        const response = await endSession("/api/admin/logout");
         return { data: response.data, status: response.status };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin logout failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -102,7 +99,6 @@ const fetchAdminUsers = async (search?: string) => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin users fetch failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -116,7 +112,6 @@ const updateAdminUser = async (id: string, payload: AdminUpdateUserPayload) => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin user update failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -133,7 +128,6 @@ const updateAdminUserPassword = async (id: string, password: string, confirmPass
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin user password update failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -149,7 +143,6 @@ const toggleAdminUserBan = async (id: string, isBanned: boolean) => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin user ban toggle failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -163,7 +156,6 @@ const deleteAdminUser = async (id: string) => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin user delete failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -177,7 +169,6 @@ const fetchAdminNotifications = async () => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin notifications fetch failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -191,7 +182,6 @@ const fetchAdminUnreadNotificationCount = async () => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin unread notifications count failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -205,7 +195,6 @@ const markAdminNotificationRead = async (id: string) => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin notification read update failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -219,7 +208,6 @@ const markAllAdminNotificationsRead = async () => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin notifications read-all update failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -233,7 +221,6 @@ const fetchAdminStats = async (year: number, month: number) => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Admin stats fetch failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -247,7 +234,6 @@ const fetchSocialSettings = async () => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Social settings fetch failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -261,7 +247,6 @@ const updateSocialSettings = async (payload: Omit<SocialSettings, "updatedAt">) 
             return { data: null, status: error.response.status };
         }
 
-        console.error("Social settings update failed:", error);
         return { data: null, status: 500 };
     }
 };
@@ -275,7 +260,6 @@ const fetchPublicSiteSettings = async () => {
             return { data: null, status: error.response.status };
         }
 
-        console.error("Public site settings fetch failed:", error);
         return { data: null, status: 500 };
     }
 };

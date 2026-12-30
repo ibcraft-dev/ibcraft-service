@@ -15,7 +15,6 @@ public static class AdminEndpoints
     public const string UserRole = "User";
     public const string AdminRole = "Admin";
     public const string ModeratorRole = "Moderator";
-    private const string AccessTokenCookieName = "ACCESS_TOKEN";
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder builder)
     {
@@ -45,7 +44,7 @@ public static class AdminEndpoints
     private static async Task<IResult> Login(
         [FromBody] AdminLoginRequest request,
         [FromServices] UserManager<UserEntity> userManager,
-        [FromServices] IAuthProvider authProvider)
+        [FromServices] IAccountService accounts)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return Results.Unauthorized();
@@ -62,9 +61,7 @@ public static class AdminEndpoints
             return Results.Forbid();
         }
 
-        var roles = await userManager.GetRolesAsync(user);
-        var (jwtToken, expiresAtUtc) = authProvider.GenerateToken(user, roles);
-        authProvider.WriteAuthTokenAsHttpOnlyCookie(AccessTokenCookieName, jwtToken, expiresAtUtc);
+        var roles = await accounts.StartSessionAsync(user);
 
         return Results.Ok(new
         {

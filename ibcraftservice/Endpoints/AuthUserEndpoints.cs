@@ -229,7 +229,7 @@ public static class AuthUserEndpoints
         {
             DeleteAuthCookies(context);
             var token = context.Request.Cookies["REFRESH_TOKEN"];
-            // Admin sessions only have an access cookie; revoke that session too.
+            // Revoke the session even if one cookie has expired.
             var user = context.User.Identity?.IsAuthenticated == true ? await users.GetUserAsync(context.User) : null;
             if (user is null && !string.IsNullOrEmpty(token))
                 user = await repository.GetUserByRefreshTokenAsync(token);
@@ -411,6 +411,10 @@ public static class AuthUserEndpoints
         private static async Task<IResult> ResetRefreshToken(HttpContext context, IAccountService accountService)
         {
             var refreshToken = context.Request.Cookies["REFRESH_TOKEN"];
+            if (string.IsNullOrWhiteSpace(refreshToken)) return Results.Unauthorized();
+            // UseApiSafety checks the Origin allowlist. Never accept a cross-site form.
+            if (string.IsNullOrWhiteSpace(context.Request.Headers.Origin) ||
+                context.Request.Headers["X-IBCraft-Refresh"] != "1") return Results.Forbid();
             await accountService.RefreshTokenAsync(refreshToken);
             return Results.Ok();
         }

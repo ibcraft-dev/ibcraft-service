@@ -85,7 +85,7 @@ public sealed class ProfileTests : IAsyncLifetime
         cfg["Authentication:Telegram:BotToken"] = Guid.NewGuid().ToString();
         cfg["AuthOption:Issuer"] = cfg["AuthOption:Audience"] = Origin;
         cfg["AuthOption:SecretKey"] = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
-        cfg["AuthOption:ExpiresHours"] = "30";
+        cfg["AuthOption:AccessTokenMinutes"] = "30";
         foreach (var provider in new[] { "Google", "Discord" })
         {
             cfg[$"Authentication:{provider}:ClientId"] = "sample";
@@ -115,6 +115,7 @@ public sealed class ProfileTests : IAsyncLifetime
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapGroup("/api").MapAuthUserEndpoints();
+        app.MapGroup("/api").MapAdminEndpoints();
     }
 
     public async Task InitializeAsync()
@@ -141,13 +142,14 @@ public sealed class ProfileTests : IAsyncLifetime
     }
 
     private async Task<HttpResponseMessage> Send(string path, HttpContent? content = null, string origin = Origin,
-        CookieContainer? jar = null, HttpMethod? method = null)
+        CookieContainer? jar = null, HttpMethod? method = null, bool refreshHeader = true)
     {
         jar ??= browser;
         var uri = new Uri(client.BaseAddress!, path);
         Assert.Equal(client.BaseAddress!.Host, uri.Host);
         using var request = new HttpRequestMessage(method ?? (content == null ? HttpMethod.Get : HttpMethod.Post), uri);
         request.Content = content;
+        if (refreshHeader && path == Api + "refresh") request.Headers.Add("X-IBCraft-Refresh", "1");
         request.Headers.TryAddWithoutValidation("Cookie", jar.GetCookieHeader(uri));
         if (origin.Length > 0) request.Headers.Add("Origin", origin);
         var response = await client.SendAsync(request);
@@ -422,5 +424,158 @@ public sealed class ProfileTests : IAsyncLifetime
         await db.SaveChangesAsync();
         Assert.EndsWith("=expired", Location(await Send(callback)));
         Assert.Single(await db.UserLogins.ToListAsync());
+    }
+
+    private CookieContainer CopyRefresh()
+    {
+        var jar = new CookieContainer();
+        var credential = browser.GetCookies(client.BaseAddress!)["REFRESH_TOKEN"];
+        Assert.NotNull(credential);
+        Assert.True(credential.HttpOnly);
+        Assert.True(credential.Secure);
+        jar.Add(client.BaseAddress!, new Cookie("REFRESH_TOKEN", credential.Value));
+        return jar;
+    }
+
+    private Task<HttpResponseMessage> Refresh(CookieContainer? jar = null) =>
+        Send(Api + "refresh", new StringContent(""), jar: jar);
+
+    [Fact]
+    public async Task SessionExpiresAtOriginalSevenDayDeadlineEvenAfterRotation()
+    {
+        await Login("google");
+        var start = DateTime.UtcNow;
+        var original = browser.GetCookies(client.BaseAddress!);
+        var deadline = original["REFRESH_TOKEN"]!.Expires.ToUniversalTime();
+        Assert.InRange((deadline - start).TotalSeconds, 604790, 604801);
+        Assert.InRange((original["ACCESS_TOKEN"]!.Expires.ToUniversalTime() - start).TotalSeconds, 1790, 1801);
+        var old = CopyRefresh();
+        var session = CopyRefresh();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(Api + "get-me", jar: session)).StatusCode);
+        foreach (var elapsed in new[] { TimeSpan.FromDays(1), TimeSpan.FromDays(6), TimeSpan.FromDays(7).Subtract(TimeSpan.FromMinutes(2)) })
+        {
+            clock.Offset = elapsed;
+            var previous = session.GetCookies(client.BaseAddress!)["REFRESH_TOKEN"]!.Value;
+            Assert.Equal(HttpStatusCode.OK, (await Refresh(session)).StatusCode);
+            var next = session.GetCookies(client.BaseAddress!);
+            Assert.NotEqual(previous, next["REFRESH_TOKEN"]!.Value);
+            Assert.Equal(deadline, next["REFRESH_TOKEN"]!.Expires.ToUniversalTime());
+            Assert.True(next["ACCESS_TOKEN"]!.Expires.ToUniversalTime() <= deadline);
+            Assert.Equal(HttpStatusCode.OK, (await Send(Api + "get-me", jar: session)).StatusCode);
+            next["ACCESS_TOKEN"]!.Expired = true;
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(old)).StatusCode);
+        clock.Offset = TimeSpan.FromDays(7).Add(TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(session)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionRejectsExpiredJwtAndRefreshesConnectionsForNativePost()
+    {
+        await Login("google");
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        var user = await db.Users.SingleAsync();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthProvider>();
+        var jar = CopyRefresh();
+        clock.Offset = TimeSpan.FromMinutes(-31);
+        var (expired, _) = auth.GenerateToken(user);
+        clock.Offset = TimeSpan.Zero;
+        jar.Add(client.BaseAddress!, new Cookie("ACCESS_TOKEN", expired));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(Api + "connections", jar: jar)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(jar)).StatusCode);
+        var settings = await Get("connections", jar);
+        Assert.Equal(user.Id, settings.GetProperty("accountId").GetGuid());
+        Assert.False(settings.GetProperty("renewBeforeAction").GetBoolean());
+        clock.Offset = TimeSpan.FromMinutes(26);
+        Assert.True((await Get("connections", jar)).GetProperty("renewBeforeAction").GetBoolean());
+        clock.Offset = TimeSpan.Zero;
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(jar)).StatusCode);
+        var proof = Callback(await Start(jar: jar));
+        var target = Callback(await Send(proof, jar: jar));
+        Assert.EndsWith("=linked", Location(await Send(target, jar: jar)));
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Moderator")]
+    [InlineData("User")]
+    public async Task SessionPasswordSignInAndStaffRefreshRespectCurrentRoles(string role)
+    {
+        var password = Guid.NewGuid().ToString("N") + "Aa1!";
+        await using var scope = app.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<UserEntity>>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        var user = UserEntityFactory.Create("SessionUser", "session@example.test");
+        Assert.True((await users.CreateAsync(user, password)).Succeeded);
+        Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(role))).Succeeded);
+        Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
+        var login = await Send("/api/admin/login", JsonContent.Create(new { user.Email, password }));
+        if (role == "User")
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+            Assert.Null(browser.GetCookies(client.BaseAddress!)["REFRESH_TOKEN"]);
+            login = await Send(Api + "login", JsonContent.Create(new { user.Nikname, password }));
+        }
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var jar = CopyRefresh();
+        clock.Offset = TimeSpan.FromDays(2);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(jar)).StatusCode);
+        Assert.Equal(user.Id, (await Get(jar: jar)).GetProperty("id").GetGuid());
+        if (role != "User")
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Send("/api/admin/me", jar: jar)).StatusCode);
+            await using var fresh = app.Services.CreateAsyncScope();
+            var manager = fresh.ServiceProvider.GetRequiredService<UserManager<UserEntity>>();
+            Assert.True((await manager.RemoveFromRoleAsync((await manager.Users.SingleAsync()), role)).Succeeded);
+            Assert.Equal(HttpStatusCode.OK, (await Refresh(jar)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send("/api/admin/me", jar: jar)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await Send(Api + "logout", new StringContent(""), jar: jar)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(jar)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionAllowsOneRotationAndNeverClearsWinningCookies()
+    {
+        await Login("discord");
+        var jars = new[] { CopyRefresh(), CopyRefresh() };
+        var responses = await Task.WhenAll(jars.Select(Refresh));
+        Assert.Single(responses.Where(r => r.StatusCode == HttpStatusCode.OK));
+        var loser = Assert.Single(responses.Where(r => r.StatusCode == HttpStatusCode.Unauthorized));
+        Assert.False(loser.Headers.Contains("Set-Cookie"));
+        var winner = jars[Array.FindIndex(responses, r => r.IsSuccessStatusCode)];
+        Assert.Equal(HttpStatusCode.OK, (await Send(Api + "get-me", jar: winner)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(winner)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionRejectsUntrustedRefreshAndLockout()
+    {
+        var anonymous = await Send(Api + "get-me");
+        Assert.Equal("none", anonymous.Headers.GetValues("X-IBCraft-Refresh").Single());
+        await Login("google");
+        var jar = CopyRefresh();
+        foreach (var origin in new[] { "", "https://wrong.example.test" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(Api + "refresh", new StringContent(""), origin, jar)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(Api + "refresh", new StringContent(""), jar: jar, refreshHeader: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(jar)).StatusCode);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+        var user = await db.Users.SingleAsync();
+        user.LockoutEnabled = true;
+        user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(2);
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(jar)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(Api + "get-me", jar: jar)).StatusCode);
+    }
+
+    [Fact]
+    public void SessionLifetimeHasExplicitMinutesAndBoundedLegacyFallback()
+    {
+        Assert.Equal(30, new AuthOption().AccessLifetimeMinutes);
+        Assert.Equal(12, new AuthOption { ExpiresHours = 12 }.AccessLifetimeMinutes);
+        Assert.Equal(30, new AuthOption { ExpiresHours = 12, AccessTokenMinutes = 30 }.AccessLifetimeMinutes);
+        Assert.Equal(60, new AuthOption { AccessTokenMinutes = 9999 }.AccessLifetimeMinutes);
     }
 }

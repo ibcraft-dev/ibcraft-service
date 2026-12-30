@@ -64,6 +64,13 @@ internal static class ProfileConnections
         }
         return Results.Ok(new
         {
+            accountId = user.Id,
+            // Keep one JWT jti throughout both OAuth callbacks. Renew before starting
+            // only if this session can actually outlive the five-minute confirmation.
+            renewBeforeAction = long.TryParse(http.User.FindFirstValue("exp"), out var exp) &&
+                exp <= Now(http).AddMinutes(6).ToUnixTimeSeconds() &&
+                user.TokenExpiration > Now(http).UtcDateTime.AddMinutes(6) &&
+                !string.IsNullOrEmpty(user.RefreshToken) && http.Request.Cookies["REFRESH_TOKEN"] == user.RefreshToken,
             csrf = csrf.GetAndStoreTokens(http).RequestToken, providers,
             hasPassword = await users.HasPasswordAsync(user),
             canSignInWithPassword = await PasswordAvailable(users, user)
