@@ -10,7 +10,7 @@ export default function AdminLayout({ children }: Readonly<{ children: React.Rea
     const pathname = usePathname();
     const router = useRouter();
     const isLoginPage = pathname === "/admin/login";
-    const requiresAdministrator = pathname === "/admin/settings";
+    const requiresAdministrator = pathname === "/admin/settings" || pathname === "/admin/minecraft";
     const [staff, setStaff] = useState<AdminUser | null>(null);
 
     useEffect(() => {

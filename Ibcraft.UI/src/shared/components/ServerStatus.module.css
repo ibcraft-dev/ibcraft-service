@@ -1,0 +1,20 @@
+.line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 1rem;
+  line-height: 1.6;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.line i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.line[data-state="online"] { color: #76e6bf; }
+.line[data-state="offline"],
+.line[data-state="error"] { color: #ff9aa7; }

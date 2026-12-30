@@ -31,6 +31,11 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:8080
       ConnectionStrings__IbCraftDbContext: Host=db_ibcraft;Port=5432;Username=postgres;Password=dragondev;Database=ibcraftdata;Include Error Detail=True;
       Clientaddress: ${CLIENT_ADDRESS:-http://localhost:3000}
+      MinecraftStatus__Host: "${MinecraftStatus__Host:-mc.ibcraft.ru}"
+      MinecraftStatus__Port: "${MinecraftStatus__Port:-25565}"
+      MinecraftRcon__Host: "${MinecraftRcon__Host:-}"
+      MinecraftRcon__Port: "${MinecraftRcon__Port:-}"
+      MinecraftRcon__Password: "${MinecraftRcon__Password:-}"
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
     ports:
       - "8080:8080"
@@ -44,12 +49,17 @@ services:
   frontend_ibcraft:
     image: node:20-alpine
     container_name: frontend-ibcraft-dev
-    env_file:
-      - .env.dev
     working_dir: /app
     depends_on:
       - backend_ibcraft
     environment:
+      NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: "${NEXT_PUBLIC_TELEGRAM_BOT_USERNAME:-}"
+      NEXT_PUBLIC_SERVER_URL_HTTPS: "${NEXT_PUBLIC_SERVER_URL_HTTPS:-}"
+      NEXT_PUBLIC_BOT_URL: "${NEXT_PUBLIC_BOT_URL:-}"
+      NEXT_PUBLIC_VK_URL: "${NEXT_PUBLIC_VK_URL:-}"
+      NEXT_PUBLIC_DISCORD_URL: "${NEXT_PUBLIC_DISCORD_URL:-}"
+      NEXT_PUBLIC_TELEGRAM_URL: "${NEXT_PUBLIC_TELEGRAM_URL:-}"
+      NEXT_PUBLIC_MODPACK_LINK: "${NEXT_PUBLIC_MODPACK_LINK:-}"
       NEXT_PUBLIC_DEVMODE: development
       NEXT_PUBLIC_SERVER_URL_HTTP: ""
       BACKEND_INTERNAL_URL: http://backend_ibcraft:8080

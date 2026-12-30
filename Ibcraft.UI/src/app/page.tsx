@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import ServerStatus from "@components/ServerStatus";
 import styles from "./page.module.css";
 import heroCharacter from "@static/one_block-2.svg";
 import gamepadIcon from "@static/gamepad.svg";
@@ -89,9 +90,14 @@ export default function Home() {
                             </p>
 
                             <div className={styles.serverAddress}>
-                                <span className={styles.statusDot} aria-hidden="true" />
-                                <span>Адрес сервера</span>
-                                <strong>{SERVER_IP}</strong>
+                                <div>
+                                    <span>Адрес сервера</span>
+                                    <strong>{SERVER_IP}</strong>
+                                </div>
+                                <div>
+                                    <span>Survival · {minecraftVersion}</span>
+                                    <ServerStatus />
+                                </div>
                             </div>
                             <div className={styles.heroActions}>
                                 <button
@@ -112,16 +118,7 @@ export default function Home() {
                             </div>
                         </div>
                         <div className={styles.heroVisual}>
-                            <div className={styles.visualGlow} />
-                            <div className={`${styles.visualOrb} ${styles.orbOne}`} />
-                            <div className={`${styles.visualOrb} ${styles.orbTwo}`} />
-
                             <Image className={styles.heroCharacter} src={heroCharacter} alt="" priority />
-                            <div className={styles.visualLabel}>
-                                SURVIVAL
-                                <br />
-                                <b>{minecraftVersion}</b>
-                            </div>
                         </div>
                     </div>
                 </div>

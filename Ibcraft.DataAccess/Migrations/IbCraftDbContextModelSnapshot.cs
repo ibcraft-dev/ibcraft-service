@@ -120,6 +120,9 @@ namespace Ibcraft.DataAccess.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("RconTarget")
+                        .HasColumnType("text");
+
                     b.Property<string>("TelegramUrl")
                         .IsRequired()
                         .HasColumnType("text");

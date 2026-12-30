@@ -11,6 +11,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Settings2,
+    Server,
     UsersRound,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -25,7 +26,8 @@ const routes = [
     { href: "/admin/request", title: "Заявки", Icon: ClipboardList },
     { href: "/admin/user", title: "Пользователи", Icon: UsersRound },
     { href: "/admin/notifications", title: "Оповещения", Icon: Bell },
-    { href: "/admin/settings", title: "Настройки", Icon: Settings2 },
+    { href: "/admin/minecraft", title: "Minecraft-сервер", Icon: Server, adminOnly: true },
+    { href: "/admin/settings", title: "Настройки", Icon: Settings2, adminOnly: true },
 ];
 
 export default function AdminSideNav({ canManageSettings }: { canManageSettings: boolean }) {
@@ -79,7 +81,7 @@ export default function AdminSideNav({ canManageSettings }: { canManageSettings:
 
     const navigation = (
         <nav aria-label="Администрирование" className={style.nav}>
-            {routes.filter(route => route.href !== "/admin/settings" || canManageSettings).map(({ href, title, Icon }) => {
+            {routes.filter(route => !route.adminOnly || canManageSettings).map(({ href, title, Icon }) => {
                 const count = href === "/admin/notifications" ? unread : 0;
                 return (
                     <Link

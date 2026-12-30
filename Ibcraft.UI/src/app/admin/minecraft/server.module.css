@@ -1,0 +1,43 @@
+.page, .list, .list label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.list {
+  border-top: 1px solid var(--line);
+  padding-block: var(--pad);
+}
+.row, .list dl > div, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.row, .list dl > div {
+  justify-content: space-between;
+}
+.list dl > div {
+  padding-block: 10px;
+}
+.list dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.list dt, .list p {
+  color: var(--subtle);
+}
+.select {
+  composes: field from "../../../shared/components/adminDashboardComponents/glass.module.css";
+  max-width: 100%;
+  width: min(100%, 28rem);
+}
+.control {
+  composes: control from "../../../shared/components/adminDashboardComponents/glass.module.css";
+}
+.save {
+  composes: primary from "../../../shared/components/adminDashboardComponents/glass.module.css";
+}
+.actions button {
+  min-height: 46px;
+  padding-inline: 16px;
+}

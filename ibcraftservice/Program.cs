@@ -8,6 +8,7 @@ using Ibcraft.DataAccess;
 using Ibcraft.DataAccess.Repositories;
 using Ibcraft.Infrastructure;
 using ibcraft.API.Extensions;
+using ibcraft.API.Endpoints;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -53,6 +54,8 @@ builder.Services.AddCors(opt =>
     });
 });
 
+builder.Services.AddSingleton<MinecraftStatus>();
+builder.Services.AddSingleton<RconCheck>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -147,6 +150,8 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.AddMappedEndpoints();
+app.MapMinecraftStatus();
+app.MapMinecraftAdmin();
 
 if (args.Contains("--migrate") || app.Environment.IsDevelopment())
     app.ApplyMigrations();

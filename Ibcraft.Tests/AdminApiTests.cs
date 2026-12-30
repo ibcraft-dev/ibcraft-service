@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -65,6 +66,13 @@ public sealed class AdminApiTests : IAsyncLifetime
         services.AddScoped<IQuestionnaireService, QuestionnaireService>();
         services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
         services.AddAdminAuthorization();
+        builder.Configuration["MinecraftStatus:Host"] = "127.0.0.1";
+        builder.Configuration["MinecraftStatus:Port"] = "0";
+        builder.Configuration["MinecraftRcon:Host"] = "127.0.0.1";
+        builder.Configuration["MinecraftRcon:Port"] = "0";
+        builder.Configuration["MinecraftRcon:Password"] = password;
+        services.AddSingleton<MinecraftStatus>();
+        services.AddSingleton<RconCheck>();
         app = builder.Build();
         app.UseApiSafety(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "https://app.example.test" });
         app.UseAuthentication();
@@ -72,6 +80,8 @@ public sealed class AdminApiTests : IAsyncLifetime
         app.MapGroup("/api").MapAdminEndpoints();
         app.MapGroup("/api").MapAuthUserEndpoints();
         app.MapGroup("/api").MapQuestionnaireEndpoints();
+        app.MapMinecraftStatus();
+        app.MapMinecraftAdmin();
     }
 
     public async Task InitializeAsync()
@@ -749,6 +759,109 @@ public sealed class AdminApiTests : IAsyncLifetime
         var response = await client.PutAsJsonAsync(Api + "settings/social",
             new { telegramUrl, discordUrl = "/discord", minecraftVersion = "26.2" });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("valid", "online")]
+    [InlineData("malformed", "error")]
+    [InlineData("oversize", "error")]
+    [InlineData("timeout", "offline")]
+    [InlineData("refused", "offline")]
+    public async Task MinecraftStatusUsesOneBoundedProbe(string sample, string expected)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        app.Configuration["MinecraftStatus:Port"] = port.ToString();
+        if (sample == "refused") listener.Stop();
+        var requests = Enumerable.Range(0, 6)
+            .Select(_ => client.GetFromJsonAsync<JsonElement>("/api/site/status?host=ignored&port=1")).ToArray();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        if (sample != "refused")
+        {
+            using var peer = await listener.AcceptTcpClientAsync(limit.Token);
+            var stream = peer.GetStream();
+            var request = new byte[26];
+            await stream.ReadExactlyAsync(request, limit.Token);
+            Assert.Equal(23, request[0]);
+            Assert.Equal("mc.ibcraft.ru", System.Text.Encoding.ASCII.GetString(request, 8, 13));
+            Assert.Equal(new byte[] { 1, 1, 0 }, request[^3..]);
+            if (sample == "timeout") await Task.WhenAll(requests).WaitAsync(limit.Token);
+            else
+            {
+                var json = "{\"version\":{\"name\":\"Paper\"},\"players\":{\"online\":0,\"max\":24,\"sample\":[\"hidden\"]}}"u8.ToArray();
+                byte[] reply = sample switch
+                {
+                    "valid" => [(byte)(json.Length + 2), 0, (byte)json.Length, ..json],
+                    "oversize" => [255, 255, 127],
+                    _ => [4, 0, 2, 91, 93]
+                };
+                await stream.WriteAsync(reply, limit.Token);
+            }
+        }
+        var results = await Task.WhenAll(requests).WaitAsync(limit.Token);
+        var cached = await client.GetFromJsonAsync<JsonElement>("/api/site/status");
+        Assert.Equal(expected, cached.GetProperty("status").GetString());
+        Assert.Equal(4, cached.EnumerateObject().Count());
+        Assert.DoesNotContain("hidden", cached.ToString());
+        Assert.All(results, x => Assert.Equal(cached.ToString(), x.ToString()));
+        if (sample == "valid")
+        {
+            Assert.Equal(0, cached.GetProperty("online").GetInt32());
+            Assert.Equal(24, cached.GetProperty("max").GetInt32());
+            Assert.False(listener.Pending());
+        }
+        else Assert.Equal(JsonValueKind.Null, cached.GetProperty("online").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("ok", "authorized")]
+    [InlineData("reject", "rejected")]
+    [InlineData("invalid", "error")]
+    [InlineData("timeout", "offline")]
+    public async Task MinecraftAdminOnlyAllowsConfiguredAuthProbe(string scenario, string result)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var target = listener.LocalEndpoint.ToString();
+        app.Configuration["MinecraftRcon:Port"] = ((IPEndPoint)listener.LocalEndpoint).Port.ToString();
+        const string url = Api + "minecraft";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(url)).StatusCode);
+        await Create(ModeratorRole, true);
+        client.DefaultRequestHeaders.Add("Origin", "https://app.example.test");
+        client.DefaultRequestHeaders.Add("X-IBCraft-Panel", "minecraft");
+        var settings = new { enabled = true, target };
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(url, settings)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(url + "/test", null)).StatusCode);
+        client.DefaultRequestHeaders.Remove("TestActor");
+        client.DefaultRequestHeaders.Remove("TestRole");
+        await Create(AdminRole, true);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url, settings with { target = "other:1" })).StatusCode);
+        Assert.Equal("disabled", (await (await client.PostAsync(url + "/test", null)).Content
+            .ReadFromJsonAsync<JsonElement>()).GetProperty("result").GetString());
+        Assert.False(listener.Pending());
+        (await client.PutAsJsonAsync(url, settings)).EnsureSuccessStatusCode();
+        Assert.DoesNotContain(password, await client.GetStringAsync(url));
+        var check = client.PostAsync(url + "/test", null);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var peer = await listener.AcceptTcpClientAsync(limit.Token);
+        var request = new byte[14 + password.Length];
+        await peer.GetStream().ReadExactlyAsync(request, limit.Token);
+        Assert.Equal(3, request[8]);
+        Assert.True(request.AsSpan(12, password.Length).SequenceEqual(System.Text.Encoding.ASCII.GetBytes(password)));
+        if (scenario != "timeout")
+        {
+            var response = new byte[14];
+            response[0] = scenario == "invalid" ? (byte)1 : (byte)10;
+            response[8] = 2;
+            BitConverter.GetBytes(scenario == "ok" ? 1 : -1).CopyTo(response, 4);
+            await peer.GetStream().WriteAsync(response, limit.Token);
+        }
+        var body = await (await check.WaitAsync(limit.Token)).Content.ReadAsStringAsync();
+        Assert.DoesNotContain(password, body);
+        Assert.Equal(result, JsonDocument.Parse(body).RootElement.GetProperty("result").GetString());
+        Assert.Contains("wait", await (await client.PostAsync(url + "/test", null)).Content.ReadAsStringAsync());
     }
 
     private sealed class TestTokens : IAuthProvider
