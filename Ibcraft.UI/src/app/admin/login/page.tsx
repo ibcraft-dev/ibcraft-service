@@ -1,12 +1,15 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Loader from "@components/Loader";
+import TelegramLogin from "@components/Auth/TelegramLogin";
 import PrivacyNotice from "@components/PrivacyNotice";
 import { fetchAdminLogin, fetchAdminMe } from "@hooks/hookAdmin";
 import { discordAuth, googleAuth } from "@hooks/hookUser";
 import style from "./adminLogin.module.css";
+
+const getAdminReturnUrl = () => window.location.origin + "/admin/home";
 
 export default function AdminLoginPage() {
     const router = useRouter();
@@ -15,7 +18,6 @@ export default function AdminLoginPage() {
     const [message, setMessage] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const telegramWidgetRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const checkAdmin = async () => {
@@ -32,35 +34,6 @@ export default function AdminLoginPage() {
         checkAdmin();
     }, [router]);
 
-    useEffect(() => {
-        const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
-
-        if (!telegramWidgetRef.current || !botUsername || isLoading) {
-            return;
-        }
-
-        const apiUrl = process.env.NEXT_PUBLIC_SERVER_URL_HTTP ?? "";
-        const normalizedApiUrl = apiUrl.endsWith("/") ? apiUrl.slice(0, -1) : apiUrl;
-        const returnUrl = encodeURIComponent(window.location.origin + "/admin/home");
-        const authBaseUrl = normalizedApiUrl || window.location.origin;
-        const authUrl = authBaseUrl + "/api/auth/telegram/callback?returnUrl=" + returnUrl;
-
-        telegramWidgetRef.current.innerHTML = "";
-
-        const script = document.createElement("script");
-        script.src = "https://telegram.org/js/telegram-widget.js?22";
-        script.async = true;
-        script.setAttribute("data-telegram-login", botUsername);
-        script.setAttribute("data-size", "large");
-        script.setAttribute("data-radius", "8");
-        script.setAttribute("data-userpic", "false");
-        script.setAttribute("data-auth-url", authUrl);
-        script.setAttribute("data-request-access", "write");
-
-        telegramWidgetRef.current.appendChild(script);
-    }, [isLoading]);
-
-    const getAdminReturnUrl = () => window.location.origin + "/admin/home";
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -148,7 +121,7 @@ export default function AdminLoginPage() {
                     >
                         Discord
                     </button>
-                    <div className={style.telegramWidget} ref={telegramWidgetRef} />
+                    <TelegramLogin className={style.telegramWidget} returnUrl={getAdminReturnUrl} radius={8} />
                 </div>
             </section>
         </main>

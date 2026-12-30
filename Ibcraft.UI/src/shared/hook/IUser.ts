@@ -6,6 +6,8 @@ interface User {
     roles?: string[];
     isBanned?: boolean;
     requiresNickname?: boolean;
+    canEditNickname?: boolean;
+    createdAt?: string | null;
 }
 
 

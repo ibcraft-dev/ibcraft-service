@@ -1,35 +1,28 @@
 "use client";
 
-import { ChangeEvent, FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import ProfileAvatar from "./ProfileAvatar";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-    Camera,
     CheckCircle2,
     Clock3,
     Crown,
     LogOut,
-    PenLine,
+    Settings,
     ShieldAlert,
     UserRound,
     XCircle,
 } from "lucide-react";
 
 import Loader from "@components/Loader";
-import PrivacyNotice from "@components/PrivacyNotice";
-import Modal from "@components/Modal";
 import {
     fetchLogout,
-    fetchUpdateNikname,
-    fetchUpdateUserAvatar,
     fetchUser,
     needsMinecraftNickname,
 } from "@hooks/hookUser";
 import { User } from "@hooks/IUser";
 import { useStatus } from "@hooks/useStatus";
-import PlayerAvatar from "@components/PlayerAvatar";
-import { usePublicSiteSettings } from "@hooks/useMinecraftVersion";
 
 import style from "./profile.module.css";
 
@@ -113,50 +106,10 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
         () => (user.isBanned ? getBannedProfileStatus() : getProfileStatus(status)),
         [status, user.isBanned],
     );
-    const [isNameModalOpen, setIsNameModalOpen] = useState(false);
-    const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
-    const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
-    const [isSaving, setIsSaving] = useState(false);
-    const [nickname, setNickname] = useState(user.name ?? "");
-    const [preview, setPreview] = useState<string | null>(null);
-    const [file, setFile] = useState<File | null>(null);
-    const [message, setMessage] = useState<string | null>(null);
-    const mustSetNickname = needsMinecraftNickname(user);
-    const displayName = mustSetNickname ? "Нужно задать никнейм" : user.name;
-
-    const { useSkinHeads, refreshSettings } = usePublicSiteSettings();
-    const canUpload = useSkinHeads === false;
+    const displayName = user.name;
     const isAdmin = user.roles?.includes("Admin") ?? false;
     const isModerator = user.roles?.includes("Moderator") ?? false;
     const userRoleLabel = isAdmin ? "Админ" : isModerator ? "Модератор" : "Обычный пользователь";
-
-    useEffect(() => {
-        return () => {
-            if (preview) {
-                URL.revokeObjectURL(preview);
-            }
-        };
-    }, [preview]);
-
-    useEffect(() => {
-        if (!canUpload || !isAvatarModalOpen) {
-            setIsAvatarModalOpen(false);
-            setFile(null);
-            setPreview(null);
-        }
-    }, [canUpload, isAvatarModalOpen]);
-
-    useEffect(() => {
-        if (mustSetNickname) {
-            setIsNameModalOpen(true);
-            setNickname("");
-        }
-    }, [mustSetNickname]);
-
-    const refreshUser = async () => {
-        const freshUser = await fetchUser();
-        onUserChange(freshUser);
-    };
 
     const handleLogout = async () => {
         await fetchLogout();
@@ -164,101 +117,12 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
         router.replace("/");
     };
 
-    const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-        const selectedFile = event.target.files?.[0] ?? null;
-        if (selectedFile && (selectedFile.size === 0 || selectedFile.size > 5 * 1024 * 1024 ||
-            !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(selectedFile.type))) {
-            event.target.value = "";
-            setFile(null);
-            setPreview(null);
-            setAvatarMessage("Выберите JPEG, PNG, GIF или WebP размером до 5 МБ.");
-            return;
-        }
-        setFile(selectedFile);
-        setAvatarMessage(null);
-
-        setPreview(selectedFile ? URL.createObjectURL(selectedFile) : null);
-    };
-
-    const handleAvatarUpload = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        if (!canUpload || isSaving) return;
-        if (!file) {
-            setAvatarMessage("Выберите изображение для загрузки.");
-            return;
-        }
-
-        setIsSaving(true);
-        setAvatarMessage(null);
-
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const response = await fetchUpdateUserAvatar({ file: formData });
-
-        if (response.status === 200) {
-            await refreshUser();
-            setIsAvatarModalOpen(false);
-            setFile(null);
-            setPreview(null);
-        } else {
-            if (response.status === 403) {
-                refreshSettings();
-                setAvatarMessage("Загрузка аватарок отключена.");
-            } else {
-                setAvatarMessage("Не получилось обновить аватар.");
-            }
-        }
-
-        setIsSaving(false);
-    };
-
-    const handleNicknameUpdate = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const nextNickname = nickname.trim();
-
-        if (!nextNickname) {
-            setMessage("Введите новый никнейм.");
-            return;
-        }
-
-        setIsSaving(true);
-        setMessage(null);
-
-        const response = await fetchUpdateNikname({ newNikname: nextNickname });
-
-        if (response.status === 200) {
-            await refreshUser();
-            setIsNameModalOpen(false);
-            setMessage(null);
-        } else {
-            setMessage("Не получилось обновить никнейм.");
-        }
-
-        setIsSaving(false);
-    };
-
     return (
         <main className={style.page}>
             <div className="container">
                 <section className={style.profileShell}>
                     <div className={style.heroPanel}>
-                        <div className={style.avatarWrap}>
-                            <PlayerAvatar minecraftUsername={user.minecraftUsername} avatarIco={user.avatarIco} size={140} />
-                            {canUpload && (
-                                <button
-                                    className={style.avatarEdit}
-                                    type="button"
-                                    onClick={() => {
-                                        setAvatarMessage(null);
-                                        setIsAvatarModalOpen(true);
-                                    }}
-                                    aria-label="Сменить аватар"
-                                >
-                                    <Camera size={18} />
-                                </button>
-                            )}
-                        </div>
+                        <ProfileAvatar user={user} onUserChange={onUserChange} />
 
                         <div className={style.identity}>
                             <span className={style.kicker}>Личный кабинет</span>
@@ -270,7 +134,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                                     </span>
                                 ) : null}
                             </div>
-                            <p>{user.id ? `ID: ${user.id}` : "Профиль привязан к Google-аккаунту"}</p>
+                            {user.id && <p>ID {user.id}</p>}
                         </div>
 
                         <div className={style.actions}>
@@ -280,14 +144,10 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                                     Панель управления
                                 </Link>
                             )}
-                            <button
-                                type="button"
-                                className={style.secondaryButton}
-                                onClick={() => setIsNameModalOpen(true)}
-                            >
-                                <PenLine size={18} />
-                                Никнейм
-                            </button>
+                            <Link className={style.secondaryButton} href="/profile/settings">
+                                <Settings size={18} aria-hidden />
+                                Настройки профиля
+                            </Link>
                             <button type="button" className={style.ghostButton} onClick={handleLogout}>
                                 <LogOut size={18} />
                                 Выйти
@@ -327,68 +187,6 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                     </div>
                 </section>
             </div>
-
-            <Modal
-                label="Никнейм"
-                isOpen={isNameModalOpen}
-                onClose={() => setIsNameModalOpen(false)}
-                canClose={!mustSetNickname}
-            >
-                <form className={style.modalForm} onSubmit={handleNicknameUpdate}>
-                    <h2>{mustSetNickname ? "Задайте никнейм" : "Смена никнейма"}</h2>
-                    <PrivacyNotice />
-                    {mustSetNickname ? (
-                        <p className={style.formHint}>
-                            После входа через внешний сервис нужно выбрать никнейм для профиля.
-                        </p>
-                    ) : null}
-                    <input
-                        aria-label="Новый никнейм"
-                        value={nickname}
-                        type="text"
-                        placeholder="Новый никнейм"
-                        onChange={(event) => setNickname(event.target.value)}
-                    />
-                    {message ? (
-                        <p role="alert" className={style.formMessage}>
-                            {message}
-                        </p>
-                    ) : null}
-                    <button type="submit" className={style.primaryButton} disabled={isSaving}>
-                        {isSaving ? "Сохраняю..." : "Сохранить"}
-                    </button>
-                </form>
-            </Modal>
-
-            <Modal label="Аватар" isOpen={canUpload && isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)}>
-                <form className={style.modalForm} onSubmit={handleAvatarUpload}>
-                    <h2>Смена аватара</h2>
-                    <PrivacyNotice>Аватар может быть доступен по ссылке. Используйте игровое изображение вместо личной фотографии.</PrivacyNotice>
-                    <label className={style.filePicker}>
-                        <Camera size={18} />
-                        Выбрать изображение
-                        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleFileChange} />
-                    </label>
-                    {preview ? (
-                        <Image
-                            unoptimized
-                            width={160}
-                            height={160}
-                            src={preview}
-                            alt="Предпросмотр аватара"
-                            className={style.preview}
-                        />
-                    ) : null}
-                    {avatarMessage ? (
-                        <p role="alert" className={style.formMessage}>
-                            {avatarMessage}
-                        </p>
-                    ) : null}
-                    <button type="submit" className={style.primaryButton} disabled={isSaving}>
-                        {isSaving ? "Загружаю..." : "Загрузить"}
-                    </button>
-                </form>
-            </Modal>
         </main>
     );
 }
@@ -407,7 +205,7 @@ export default function ProfilePage() {
                 return;
             }
 
-            if (needsMinecraftNickname(currentUser)) {
+            if (needsMinecraftNickname(currentUser) && currentUser.canEditNickname !== false) {
                 router.replace(`/profile/nickname?returnUrl=${encodeURIComponent("/profile")}`);
                 return;
             }

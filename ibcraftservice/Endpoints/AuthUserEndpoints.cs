@@ -1,4 +1,7 @@
 
+using Microsoft.AspNetCore.Antiforgery;
+using Ibcraft.DataAccess;
+using Microsoft.EntityFrameworkCore;
 using Ibcraft.Application.Abstracts.Auth;
 using Ibcraft.Application.Entity;
 using Ibcraft.Application.Interfaces.Repositories;
@@ -23,6 +26,9 @@ public static class AuthUserEndpoints
         group.MapPost("login", Login);
         group.MapPost("logout", Logout);
         group.MapGet("get-me", GetMe).RequireAuthorization();
+        group.MapGet("connections", ProfileConnections.List).RequireAuthorization();
+        group.MapPost("connections/start", ProfileConnections.Start).RequireAuthorization()
+            .WithMetadata(new RequestSizeLimitAttribute(8192));
         group.MapPut("nikname-update", UpdateNikname).RequireAuthorization();
         group.MapPut("update-avatar", UpdateAvatar).RequireAuthorization("CustomAvatar").DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(AvatarFile.MaxBytes + 65536));
@@ -32,7 +38,10 @@ public static class AuthUserEndpoints
         group.MapGet("/google/callback", callbackGoogle).WithName("GoogleLoginCallback");
         group.MapGet("/discord", authAccountDiscord);
         group.MapGet("/discord/callback", callbackDiscord).WithName("DiscordLoginCallback");
-        group.MapGet("/telegram/callback", callbackTelegram).WithName("TelegramLoginCallback");
+        group.MapGet("/telegram/challenge", (HttpContext http, IAntiforgery csrf) =>
+            Results.Ok(new { csrf = csrf.GetAndStoreTokens(http).RequestToken }));
+        group.MapPost("/telegram/callback", callbackTelegram).WithName("TelegramLoginCallback")
+            .WithMetadata(new RequestSizeLimitAttribute(8192));
 
         return builder;
     }
@@ -129,11 +138,14 @@ public static class AuthUserEndpoints
     }
 
     private static async Task<IResult> callbackTelegram(
-        [FromQuery] string returnUrl,
+        IAntiforgery csrf,
         HttpContext context,
         IAccountService accountService,
         IConfiguration configuration)
     {
+        if (string.IsNullOrWhiteSpace(context.Request.Headers.Origin) || !context.Request.HasFormContentType ||
+            !await csrf.IsRequestValidAsync(context)) return Results.Forbid();
+
         var botToken = configuration["Authentication:Telegram:BotToken"];
 
         if (string.IsNullOrWhiteSpace(botToken))
@@ -141,9 +153,10 @@ public static class AuthUserEndpoints
             return Results.Redirect("/auth/login?error=telegram_not_configured");
         }
 
-        var authData = context.Request.Query
-            .Where(x => x.Key != "returnUrl")
-            .ToDictionary(x => x.Key, x => x.Value.ToString());
+        var form = await context.Request.ReadFormAsync();
+        var returnUrl = form["returnUrl"].ToString();
+        var authData = form.Where(x => x.Key is not ("returnUrl" or "__RequestVerificationToken"))
+            .ToDictionary(x => x.Key, x => x.Value.ToString(), StringComparer.Ordinal);
 
         if (!IsValidTelegramAuthData(authData, botToken, configuration))
         {
@@ -163,7 +176,8 @@ public static class AuthUserEndpoints
             providerKey,
             email,
             string.IsNullOrWhiteSpace(username) ? displayName : username,
-            avatarUrl);
+            avatarUrl,
+            long.Parse(authData["auth_date"], System.Globalization.CultureInfo.InvariantCulture));
 
         return Results.Redirect(LoginDestination.Resolve(returnUrl, configuration));
     }
@@ -176,14 +190,16 @@ public static class AuthUserEndpoints
         if (!authData.TryGetValue("hash", out var receivedHash) ||
             string.IsNullOrWhiteSpace(receivedHash) ||
             !authData.TryGetValue("id", out var id) ||
-            string.IsNullOrWhiteSpace(id) ||
+            id.Length is < 1 or > 20 || !id.All(char.IsAsciiDigit) ||
+            authData.Any(x => !x.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ||
+                x.Value.Contains('\n') || x.Value.Contains('\r')) ||
             !authData.TryGetValue("auth_date", out var authDateValue) ||
-            !long.TryParse(authDateValue, out var authDateUnix))
+            !authDateValue.All(char.IsAsciiDigit) || !long.TryParse(authDateValue, out var authDateUnix))
         {
             return false;
         }
 
-        var maxAgeMinutes = configuration.GetValue("Authentication:Telegram:MaxAuthAgeMinutes", 1440);
+        var maxAgeMinutes = Math.Clamp(configuration.GetValue("Authentication:Telegram:MaxAuthAgeMinutes", 5), 1, 5);
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (authDateUnix > now + 60 || authDateUnix < now - maxAgeMinutes * 60L)
         {
@@ -246,7 +262,7 @@ public static class AuthUserEndpoints
         }
 
         private static async Task<IResult> GetMe(
-            HttpContext context,
+            HttpContext context, IbCraftDbContext db,
             [FromServices] UserManager<UserEntity> userManager)
         {
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -274,6 +290,8 @@ public static class AuthUserEndpoints
                 avatarIco = user.UserAvatar,
                 roles,
                 isBanned,
+                createdAt = user.Created_at == default ? (DateTime?)null : DateTime.SpecifyKind(user.Created_at, DateTimeKind.Utc),
+                canEditNickname = !await db.Questions.AnyAsync(q => q.UserId == user.Id && q.Status == "Approved"),
                 requiresNickname = string.IsNullOrWhiteSpace(user.Nikname)
             });
         }
@@ -313,7 +331,8 @@ public static class AuthUserEndpoints
                 return Results.Conflict("Nikname is already taken.");
             }
 
-            await userRepository.UpdateNikname(userId.Value, nextNikname);
+            if (!await userRepository.UpdateNikname(userId.Value, nextNikname))
+                return Results.Forbid();
 
             return Results.Ok();
         }

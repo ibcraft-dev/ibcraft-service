@@ -98,9 +98,10 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
                         value={nickname}
                         maxLength={60}
                         required={!!user.minecraftUsername}
-                        disabled={!canEdit}
+                        disabled={!canEdit || !canChangeRole}
                         onChange={(event) => setNickname(event.target.value)}
                     />
+                    {canEdit && !canChangeRole && <small>Свой ник можно изменить в настройках профиля до одобрения заявки.</small>}
                 </label>
                 <label>
                     Email

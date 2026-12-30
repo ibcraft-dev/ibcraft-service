@@ -15,6 +15,7 @@ public interface IAccountService
         string providerKey,
         string? email,
         string? displayName,
-        string? avatarUrl);
+        string? avatarUrl,
+        long? telegramAuthDate = null);
 }
     

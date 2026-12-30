@@ -70,6 +70,7 @@ namespace ibcraft.API.Extensions
                         options.ClientId = clientId;
                         options.ClientSecret = clientSecret;
                         options.SignInScheme = "External";
+                        ProfileConnections.Configure(options);
 
                         options.CorrelationCookie.SameSite = oauthSameSite;
                         options.CorrelationCookie.SecurePolicy = secureCookiePolicy;
@@ -124,6 +125,7 @@ namespace ibcraft.API.Extensions
                                 context.RunClaimActions(payload.RootElement);
                             }
                         };
+                        ProfileConnections.Configure(options);
                     });
                 }
             }
@@ -169,6 +171,8 @@ namespace ibcraft.API.Extensions
 
         public static void AddAdminAuthorization(this IServiceCollection services)
         {
+            services.AddMemoryCache();
+            services.AddAntiforgery();
             services.AddAuthorization(options =>
             {
                 // Authorize before the multipart body is buffered. No settings row means heads.

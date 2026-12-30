@@ -103,7 +103,8 @@ namespace Ibcraft.Application.Service
             string providerKey,
             string? email,
             string? displayName,
-            string? avatarUrl)
+            string? avatarUrl,
+            long? telegramAuthDate = null)
         {
             if (string.IsNullOrWhiteSpace(provider))
                 throw new ExternalLoginProviderException("External", "Provider is null");
@@ -146,6 +147,18 @@ namespace Ibcraft.Application.Service
             }
             if (await _userManager.IsLockedOutAsync(user))
                 throw new ExternalLoginProviderException(provider, "Account unavailable.");
+
+            // Only the signed Telegram widget supplies this timestamp. Identity persists the
+            // watermark with its user concurrency check, including across restarts.
+            if (provider == "Telegram" && telegramAuthDate is long signedAt)
+            {
+                const string token = "last-auth-date";
+                var previous = await _userManager.GetAuthenticationTokenAsync(user, provider, token);
+                if ((long.TryParse(previous, out var last) && signedAt <= last) ||
+                    !(await _userManager.SetAuthenticationTokenAsync(user, provider, token,
+                        signedAt.ToString(System.Globalization.CultureInfo.InvariantCulture))).Succeeded)
+                    throw new ExternalLoginProviderException(provider, "Please sign in again.");
+            }
 
             if (string.IsNullOrWhiteSpace(user.UserAvatar) && !string.IsNullOrWhiteSpace(avatarUrl))
                 user.UserAvatar = avatarUrl;

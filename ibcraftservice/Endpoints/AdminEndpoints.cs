@@ -160,6 +160,9 @@ public static class AdminEndpoints
             if (changeRole && !permissions.CanChangeRole) return Results.Forbid();
 
             var nickname = request.Nickname?.Trim();
+            if (nickname != user.Nikname && actor.Id == id &&
+                await db.Questions.AnyAsync(q => q.UserId == id && q.Status == "Approved"))
+                return Results.Forbid();
             // An external account can still be waiting for its first Minecraft nickname.
             if ((string.IsNullOrEmpty(nickname) && !string.IsNullOrEmpty(user.Nikname)) ||
                 nickname?.Length > UserEntityFactory.MAX_NIKNAME_LENGTH)

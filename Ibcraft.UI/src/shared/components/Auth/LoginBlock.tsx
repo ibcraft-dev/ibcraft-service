@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import lock from "@static/3d-lock.png";
 import style from "./auth.module.css";
 import { discordAuth, googleAuth } from "@hooks/hookUser";
+import TelegramLogin from "@components/Auth/TelegramLogin";
 import PrivacyNotice from "@components/PrivacyNotice";
 
 function getNicknameReturnUrl() {
@@ -15,35 +16,9 @@ function getNicknameReturnUrl() {
 
 function LoginBlock() {
     const [loginError, setLoginError] = useState(false);
-    const telegramWidgetRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         setLoginError(new URLSearchParams(window.location.search).has("error"));
-        const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
-
-        if (!telegramWidgetRef.current || !botUsername) {
-            return;
-        }
-
-        const apiUrl = process.env.NEXT_PUBLIC_SERVER_URL_HTTP ?? "";
-        const normalizedApiUrl = apiUrl.endsWith("/") ? apiUrl.slice(0, -1) : apiUrl;
-        const returnUrl = encodeURIComponent(getNicknameReturnUrl());
-        const authBaseUrl = normalizedApiUrl || window.location.origin;
-        const authUrl = authBaseUrl + "/api/auth/telegram/callback?returnUrl=" + returnUrl;
-
-        telegramWidgetRef.current.innerHTML = "";
-
-        const script = document.createElement("script");
-        script.src = "https://telegram.org/js/telegram-widget.js?22";
-        script.async = true;
-        script.setAttribute("data-telegram-login", botUsername);
-        script.setAttribute("data-size", "large");
-        script.setAttribute("data-radius", "20");
-        script.setAttribute("data-userpic", "false");
-        script.setAttribute("data-auth-url", authUrl);
-        script.setAttribute("data-request-access", "write");
-
-        telegramWidgetRef.current.appendChild(script);
     }, []);
 
     return (
@@ -72,7 +47,7 @@ function LoginBlock() {
                         </svg>
                         Вход через Discord
                     </button>
-                    <div className={style.telegram_widget} ref={telegramWidgetRef} />
+                    <TelegramLogin className={style.telegram_widget} returnUrl={getNicknameReturnUrl} />
                 </div>
             </div>
         </>

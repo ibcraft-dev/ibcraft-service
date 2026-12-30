@@ -32,11 +32,11 @@ namespace Ibcraft.DataAccess.Repositories
 
         public async Task<bool> UpdateNikname(Guid id, string nikname)
         {
-            await _dbContext.Users
-                .Where(u => u.Id == id)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(u => u.Nikname, nikname));
-            return true;
+            var stamp = Guid.NewGuid().ToString();
+            return await _dbContext.Users
+                .Where(u => u.Id == id && !_dbContext.Questions.Any(q => q.UserId == u.Id && q.Status == "Approved"))
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.Nikname, nikname)
+                    .SetProperty(u => u.ConcurrencyStamp, stamp)) == 1;
         }
 
 
