@@ -15,6 +15,7 @@ public static class AdminEndpoints
     public const string UserRole = "User";
     public const string AdminRole = "Admin";
     public const string ModeratorRole = "Moderator";
+    public const string SeniorModeratorRole = "SeniorModerator";
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder builder)
     {
@@ -25,7 +26,7 @@ public static class AdminEndpoints
         group.MapPost("logout", AuthUserEndpoints.Logout);
         group.MapGet("me", Me).RequireAuthorization("AdminOnly");
         group.MapGet("users", Users).RequireAuthorization("AdminOnly");
-        group.MapPut("users/{id:guid}", UpdateUser).RequireAuthorization("AdministratorOnly");
+        group.MapPut("users/{id:guid}", UpdateUser).RequireAuthorization("GameAccessModeration");
         group.MapPatch("users/{id:guid}/password", UpdateUserPassword).RequireAuthorization("AdministratorOnly");
         group.MapPatch("users/{id:guid}/ban", ToggleUserBan).RequireAuthorization("AdminOnly");
         group.MapDelete("users/{id:guid}", DeleteUser).RequireAuthorization("AdministratorOnly");
@@ -56,6 +57,7 @@ public static class AdminEndpoints
         }
 
         if (!await userManager.IsInRoleAsync(user, AdminRole) &&
+            !await userManager.IsInRoleAsync(user, SeniorModeratorRole) &&
             !await userManager.IsInRoleAsync(user, ModeratorRole))
         {
             return Results.Forbid();
@@ -107,7 +109,7 @@ public static class AdminEndpoints
 
     private static async Task<IResult> Users(
         HttpContext context,
-        [FromQuery] string? search,
+        [FromQuery] string? search, [FromQuery] string? role,
         [FromServices] UserManager<UserEntity> userManager,
         [FromServices] IbCraftDbContext db)
     {
@@ -123,14 +125,31 @@ public static class AdminEndpoints
                 (user.Email != null && user.Email.ToLower().Contains(normalizedSearch)));
         }
 
+        if (!string.IsNullOrEmpty(role))
+        {
+            if (role is not (AdminRole or SeniorModeratorRole or ModeratorRole or UserRole))
+                return Results.BadRequest();
+            var staffMemberships = from member in db.UserRoles join assigned in db.Roles on member.RoleId equals assigned.Id
+                                   select new { member.UserId, assigned.Name };
+            query = role switch
+            {
+                AdminRole => query.Where(u => staffMemberships.Any(m => m.UserId == u.Id && m.Name == AdminRole)),
+                SeniorModeratorRole => query.Where(u => staffMemberships.Any(m => m.UserId == u.Id && m.Name == SeniorModeratorRole) &&
+                    !staffMemberships.Any(m => m.UserId == u.Id && m.Name == AdminRole)),
+                ModeratorRole => query.Where(u => staffMemberships.Any(m => m.UserId == u.Id && m.Name == ModeratorRole) &&
+                    !staffMemberships.Any(m => m.UserId == u.Id && (m.Name == AdminRole || m.Name == SeniorModeratorRole))),
+                _ => query.Where(u => !staffMemberships.Any(m => m.UserId == u.Id &&
+                    (m.Name == AdminRole || m.Name == SeniorModeratorRole || m.Name == ModeratorRole)))
+            };
+        }
         var users = await query.OrderBy(user => user.Nikname ?? user.UserName ?? user.Email)
             .Take(80).ToListAsync();
         // Load the roles for the whole search result in one query.
         var ids = users.Select(user => user.Id).ToArray();
         var memberships = await (from member in db.UserRoles
-                                 join role in db.Roles on member.RoleId equals role.Id
-                                 where ids.Contains(member.UserId) && role.Name != null
-                                 select new { member.UserId, role.Name }).ToListAsync();
+                                 join assignedRole in db.Roles on member.RoleId equals assignedRole.Id
+                                 where ids.Contains(member.UserId) && assignedRole.Name != null
+                                 select new { member.UserId, assignedRole.Name }).ToListAsync();
         var roles = memberships.ToLookup(m => m.UserId, m => m.Name!);
         var gamePlayers = await db.MinecraftPlayers.AsNoTracking().Where(p => p.UserId != null && ids.Contains(p.UserId.Value))
             .ToDictionaryAsync(p => p.UserId!.Value);
@@ -149,7 +168,7 @@ public static class AdminEndpoints
             if (!permissions.CanEdit) return Results.Forbid();
 
             var role = request.Role?.Trim();
-            if (role is not (null or AdminRole or ModeratorRole or UserRole))
+            if (role is not (null or AdminRole or SeniorModeratorRole or ModeratorRole or UserRole))
             {
                 return Results.BadRequest(new { message = "Неизвестная роль." });
             }
@@ -171,14 +190,27 @@ public static class AdminEndpoints
                 return Results.BadRequest(new { message = "Укажите никнейм длиной от 1 до 60 символов." });
             }
             var email = request.Email?.Trim();
-            if (string.IsNullOrWhiteSpace(email))
+            if (!permissions.CanEditEmail && !string.Equals(user.Email ?? "", email ?? "", StringComparison.OrdinalIgnoreCase))
+                return Results.Forbid();
+            if (permissions.CanEditEmail && string.IsNullOrWhiteSpace(email))
             {
                 return Results.BadRequest(new { message = "Укажите email." });
             }
 
             // Identity can save on each call. Every failure before commit rolls back the full edit.
+            if (nickname != user.Nikname && !string.IsNullOrEmpty(nickname))
+            {
+                if (!RconCheck.ValidName(nickname))
+                    return Results.BadRequest(new { message = "Некорректный игровой ник: 3–16 латинских букв, цифр или подчёркиваний." });
+                var lower = nickname.ToLowerInvariant();
+                if (await db.Users.AnyAsync(x => x.Id != id && x.Nikname != null && x.Nikname.ToLower() == lower) ||
+                    await db.MinecraftPlayers.AnyAsync(p => p.Name.ToLower() == lower && p.UserId != null && p.UserId != id))
+                    return Results.Conflict(new { message = "Ник уже занят другим аккаунтом сайта." });
+                if (actor.IsSenior && await db.MinecraftPlayers.AnyAsync(p => p.Name.ToLower() == lower && p.IsOperator))
+                    return Results.Forbid();
+            }
             if (!string.IsNullOrEmpty(nickname)) user.Nikname = nickname;
-            if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            if (permissions.CanEditEmail && !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
             {
                 var setEmail = await userManager.SetEmailAsync(user, email);
                 if (!setEmail.Succeeded) return IdentityError(setEmail);
@@ -202,7 +234,8 @@ public static class AdminEndpoints
                 roles = await userManager.GetRolesAsync(user);
             }
 
-            return Results.Ok(ToAdminUserResponse(user, roles, actor));
+            var game = await db.MinecraftPlayers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id);
+            return Results.Ok(ToAdminUserResponse(user, roles, actor, game));
         });
 
     private static IResult IdentityError(IdentityResult result) =>
@@ -213,7 +246,7 @@ public static class AdminEndpoints
         [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db) =>
         WithAccount(id, context, userManager, db, async (user, _, _, permissions) =>
         {
-            if (!permissions.CanEdit) return Results.Forbid();
+            if (!permissions.CanResetPassword) return Results.Forbid();
             if (string.IsNullOrWhiteSpace(request.Password) || request.Password != request.ConfirmPassword)
             {
                 return Results.BadRequest(new { message = "Пароли должны совпадать." });
@@ -275,6 +308,8 @@ public static class AdminEndpoints
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null) return Results.NotFound();
         var roles = await userManager.GetRolesAsync(user);
+        if (actor.IsSenior && await db.MinecraftPlayers.AnyAsync(p => p.UserId == id && p.IsOperator))
+            return Results.Forbid();
 
         var result = await operation(user, actor, roles, actor.For(id, roles));
         if (result is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 })
@@ -522,10 +557,14 @@ public static class AdminEndpoints
             email = user.Email ?? string.Empty,
             createdAt = user.Created_at == DateTime.MinValue ? (DateTime?)null : DateTime.SpecifyKind(user.Created_at, DateTimeKind.Utc),
             role = AccountActor.HighestRole(roles),
-            permissions = actor.For(user.Id, roles),
+            permissions = actor.IsSenior && game?.IsOperator == true
+                ? new AccountPermissions(false, false, false, false, false, false)
+                : actor.For(user.Id, roles),
             roles,
             isBanned = isBanned || game?.IsBanned(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) == true,
-            minecraftPlayer = game is null ? null : MinecraftSync.View(game)
+            minecraftPlayer = game is null ? null : MinecraftSync.View(game),
+            nicknameIdentityLinked = game is not null,
+            canEditNickname = actor.Id != user.Id && game is null && actor.For(user.Id, roles).CanEdit
         };
     }
 

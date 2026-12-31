@@ -15,10 +15,11 @@ public sealed class MinecraftSync(RconCheck rcon)
     public string State { get; private set; } = "disabled";
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    public static object View(MinecraftPlayerEntity player, string? avatarIco = null) => new
+    public static object View(MinecraftPlayerEntity player, string? avatarIco = null, bool? canManage = null, bool? canBind = null) => new
     {
         player.Uuid, player.Name, player.UserId, player.Whitelisted, player.IsOperator,
         avatarIco = player.UserId is null ? null : avatarIco,
+        canManage, canBind,
         isBanned = player.IsBanned(Now),
         player.BanReason, player.BanExpiresAtUnixMs, player.BanCreatedAtUnixMs, player.LastSyncedUnixMs
     };
@@ -120,19 +121,49 @@ public sealed class MinecraftSync(RconCheck rcon)
     private static IResult Unavailable() => Results.Json(new { message = "Синхронизация Minecraft недоступна. Результат не подтверждён; обновите списки перед повтором." }, statusCode: 503);
     private static IResult Conflict(string message) => Results.Conflict(new { message });
 
+    internal static async Task<bool> IsStaffNameAsync(IbCraftDbContext db, string name, CancellationToken ct)
+    {
+        var lower = name.ToLowerInvariant();
+        return await (from membership in db.UserRoles
+                      join user in db.Users on membership.UserId equals user.Id
+                      join role in db.Roles on membership.RoleId equals role.Id
+                      where user.Nikname != null && user.Nikname.ToLower() == lower &&
+                            (role.Name == AdminEndpoints.AdminRole || role.Name == AdminEndpoints.SeniorModeratorRole ||
+                             role.Name == AdminEndpoints.ModeratorRole)
+                      select membership.UserId).AnyAsync(ct);
+    }
+
+    private static async Task<bool> CanManagePlayerAsync(IbCraftDbContext db, UserManager<UserEntity> users,
+        AccountActor actor, MinecraftPlayerEntity row, CancellationToken ct)
+    {
+        if (!actor.CanManageGameAccess || row.IsOperator) return false;
+        if (row.UserId is { } id)
+        {
+            var user = await users.FindByIdAsync(id.ToString());
+            return user is not null && actor.For(id, await users.GetRolesAsync(user)).CanModerate;
+        }
+        // An unlinked identity matching a known staff nickname is ambiguous. Senior
+        // moderators must not mutate it; an administrator can investigate independently.
+        return !actor.IsSenior || !await IsStaffNameAsync(db, row.Name, ct);
+    }
+
     // A previous game identity can only be bound after independent ownership verification
-    // by an administrator. This never grants a role or changes a game UUID.
+    // by a permitted staff member. This never grants a role or changes a game UUID.
     public Task<IResult> WhitelistAsync(IbCraftDbContext db, UserManager<UserEntity> users, HttpContext http,
         Guid? uuid, string? name, bool restore, CancellationToken ct) =>
         Locked<IResult>(async () =>
         {
-            if (await AccountActor.Resolve(http.User, users) is not { IsAdmin: true }) return Results.Forbid();
+            var actor = await AccountActor.Resolve(http.User, users);
+            if (actor is not { CanManageGameAccess: true }) return Results.Forbid();
             var target = await Target(db, ct);
             if (target is null) return Unavailable();
             await Refresh(db, target, ct);
+            actor = await AccountActor.Resolve(http.User, users);
+            if (actor is not { CanManageGameAccess: true }) return Results.Forbid();
             if (uuid is null)
             {
                 if (!RconCheck.ValidName(name)) return Results.BadRequest();
+                if (actor.IsSenior && await IsStaffNameAsync(db, name!, ct)) return Results.Forbid();
                 var result = await rcon.WhitelistAddAsync(target, name!, ct);
                 if (!result.Ok) return Conflict("Сервер отклонил добавление.");
                 await Refresh(db, target, ct);
@@ -141,14 +172,8 @@ public sealed class MinecraftSync(RconCheck rcon)
             }
             var row = await db.MinecraftPlayers.FindAsync([uuid.Value], ct);
             if (row is null) return Results.NotFound();
-            if (row.IsOperator) return Results.Forbid();
-            if (row.UserId is { } id)
-            {
-                var actor = await AccountActor.Resolve(http.User, users);
-                var user = await users.FindByIdAsync(id.ToString());
-                if (actor is not { IsAdmin: true } || user is null || !actor.For(id, await users.GetRolesAsync(user)).CanModerate)
-                    return Results.Forbid();
-            }
+            actor = await AccountActor.Resolve(http.User, users);
+            if (actor is null || !await CanManagePlayerAsync(db, users, actor, row, ct)) return Results.Forbid();
             if (restore)
             {
                 if (row.Whitelisted) return Results.NoContent();
@@ -165,7 +190,8 @@ public sealed class MinecraftSync(RconCheck rcon)
         }, Unavailable, ct);
 
     public Task<IResult> BindPlayerAsync(IbCraftDbContext db, Guid uuid, Guid userId,
-        CancellationToken ct, Func<Task<bool>>? authorize = null) => Locked<IResult>(async () =>
+        CancellationToken ct, Func<Task<bool>>? authorize = null,
+        Func<MinecraftPlayerEntity, Task<bool>>? authorizePlayer = null) => Locked<IResult>(async () =>
     {
         if (authorize is not null && !await authorize()) return Results.Forbid();
         var target = await Target(db, ct);
@@ -175,6 +201,7 @@ public sealed class MinecraftSync(RconCheck rcon)
         var player = await db.MinecraftPlayers.FindAsync([uuid], ct);
         var user = await db.Users.FindAsync([userId], ct);
         if (player is null || user is null) return Results.NotFound();
+        if (authorizePlayer is not null && !await authorizePlayer(player)) return Results.Forbid();
         if (!string.Equals(player.Name, user.Nikname, StringComparison.OrdinalIgnoreCase))
             return Conflict("Никнеймы не совпадают.");
         if (player.UserId != null && player.UserId != userId ||
@@ -265,7 +292,8 @@ public sealed class MinecraftSync(RconCheck rcon)
         if (actor is null || user is null || !actor.For(user.Id, await users.GetRolesAsync(user)).CanModerate)
             return Results.Forbid();
         await Refresh(db, target, ct);
-        if (player.IsOperator) return Results.Forbid();
+        actor = await AccountActor.Resolve(http.User, users);
+        if (actor is null || player.IsOperator || !actor.For(user.Id, await users.GetRolesAsync(user)).CanModerate) return Results.Forbid();
         if (player.Whitelisted)
         {
             var removed = await rcon.WhitelistRemoveAsync(target, player.Uuid, player.Name, ct);
@@ -293,7 +321,9 @@ public sealed class MinecraftSync(RconCheck rcon)
         var roles = await users.GetRolesAsync(user);
         if (!actor.For(userId, roles).CanModerate) return Results.Forbid();
         await Refresh(db, target, ct);
-        if (player.IsOperator) return Results.Forbid();
+        actor = await AccountActor.Resolve(http.User, users);
+        roles = await users.GetRolesAsync(user);
+        if (actor is null || player.IsOperator || !actor.For(userId, roles).CanModerate) return Results.Forbid();
         if (!await ApplyBan(db, target, player, banned, WebBanReason, null, ct))
             return Conflict("Сервер не подтвердил изменение бана.");
         // Explicit web-account unban may also clear a pre-integration website lockout;
@@ -306,7 +336,7 @@ public sealed class MinecraftSync(RconCheck rcon)
         return Results.Ok(AdminEndpoints.ToAdminUserResponse(user, roles, actor, player));
     }, () => Unavailable(), ct);
 
-    // Direct operations on ghost rows are only available to Admin; moderators act on linked users.
+    // Direct operations on ordinary ghost rows are available to Admin and SeniorModerator.
     public Task<IResult> ModeratePlayerAsync(IbCraftDbContext db, UserManager<UserEntity> users,
         HttpContext http, Guid uuid, bool banned, string? reason, long? expiry, CancellationToken ct) =>
         Locked<IResult>(async () =>
@@ -314,17 +344,12 @@ public sealed class MinecraftSync(RconCheck rcon)
             var target = await Target(db, ct);
             if (target is null) return Unavailable();
             var actor = await AccountActor.Resolve(http.User, users);
-            if (actor is not { IsAdmin: true }) return Results.Forbid();
+            if (actor is not { CanManageGameAccess: true }) return Results.Forbid();
             await Refresh(db, target, ct);
             var player = await db.MinecraftPlayers.FindAsync([uuid], ct);
             if (player is null) return Results.NotFound();
-            if (player.IsOperator) return Results.Forbid();
-            if (player.UserId is { } id)
-            {
-                var user = await users.FindByIdAsync(id.ToString());
-                if (user is null || !actor.For(id, await users.GetRolesAsync(user)).CanModerate)
-                    return Results.Forbid();
-            }
+            actor = await AccountActor.Resolve(http.User, users);
+            if (actor is null || !await CanManagePlayerAsync(db, users, actor, player, ct)) return Results.Forbid();
             if (banned && (expiry is not null && (expiry <= Now || expiry > Now + 315360000000L) ||
                 reason is not null && (string.IsNullOrWhiteSpace(reason) || reason.Length > 100 || reason.Contains('\'') || reason.Any(char.IsControl))))
                 return Results.BadRequest(new { message = "Недопустимая причина или срок." });

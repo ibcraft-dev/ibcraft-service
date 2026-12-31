@@ -33,10 +33,13 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
     const [message, setMessage] = useState("");
     const [passwordMessage, setPasswordMessage] = useState("");
     const { canEdit, canChangeRole } = user.permissions;
+    const canEditEmail = user.permissions.canEditEmail ?? canChangeRole;
+    const canResetPassword = user.permissions.canResetPassword ?? canChangeRole;
+    const canEditNickname = user.canEditNickname ?? (canEdit && canChangeRole);
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!canEdit || isSaving) return;
+        if (!canEdit || !(canEditNickname || canEditEmail || canChangeRole) || isSaving) return;
         setIsSaving(true);
         setMessage("");
         const response = await updateAdminUser(user.id, {
@@ -58,7 +61,7 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
 
     async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!canEdit || isPasswordSaving) return;
+        if (!canResetPassword || isPasswordSaving) return;
         if (!password || password !== confirmPassword) {
             setPasswordMessage("Пароли должны совпадать.");
             return;
@@ -96,19 +99,20 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
                     Ник игрока
                     <input
                         value={nickname}
-                        maxLength={60}
+                        maxLength={16}
                         required={!!user.minecraftUsername}
-                        disabled={!canEdit || !canChangeRole}
+                        disabled={!canEditNickname}
                         onChange={(event) => setNickname(event.target.value)}
                     />
-                    {canEdit && !canChangeRole && <small>Свой ник можно изменить в настройках профиля до одобрения заявки.</small>}
+                    {user.nicknameIdentityLinked ? <small>Ник связан с игровым UUID; изменение требует отдельного безопасного переноса.</small> :
+                        canEdit && !canEditNickname && <small>Свой ник можно изменить в настройках профиля до одобрения заявки.</small>}
                 </label>
                 <label>
                     Email
                     <input
                         value={email}
-                        required
-                        disabled={!canEdit}
+                        required={canEditEmail}
+                        disabled={!canEditEmail}
                         onChange={(event) => setEmail(event.target.value)}
                         type="email"
                     />
@@ -125,9 +129,11 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
                     >
                         <option value="User">Пользователь</option>
                         <option value="Moderator">Модератор</option>
+                        <option value="SeniorModerator">Старший модератор</option>
                         <option value="Admin">Администратор</option>
                     </select>
                 </label>
+                {!canEditEmail && canEdit && <small>Email относится к данным входа; изменить его может только администратор.</small>}
                 {!canChangeRole && (
                     <p>
                         {canEdit
@@ -136,14 +142,14 @@ export default function AdminSideBarUser({ onClose, user, onUserUpdate }: Props)
                     </p>
                 )}
                 {message && <p role="status">{message}</p>}
-                {canEdit && (
+                {canEdit && (canEditNickname || canEditEmail || canChangeRole) && (
                     <button className={styles.apply} type="submit" disabled={isSaving}>
                         <Save size={17} />
                         {isSaving ? "Сохранение…" : "Применить"}
                     </button>
                 )}
             </form>
-            {canEdit && (
+            {canResetPassword && (
                 <form className={styles.section} onSubmit={handlePasswordSubmit}>
                     <h3>
                         <KeyRound size={18} />

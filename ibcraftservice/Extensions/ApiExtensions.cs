@@ -203,6 +203,14 @@ namespace ibcraft.API.Extensions
                         var users = http.RequestServices.GetRequiredService<UserManager<UserEntity>>();
                         return await AccountActor.Resolve(context.User, users) != null;
                     }));
+                options.AddPolicy("GameAccessModeration", policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(async context =>
+                    {
+                        if (context.Resource is not HttpContext http) return false;
+                        var users = http.RequestServices.GetRequiredService<UserManager<UserEntity>>();
+                        return await AccountActor.Resolve(context.User, users) is { CanManageGameAccess: true };
+                    }));
                 options.AddPolicy("AdministratorOnly", policy => policy
                     .RequireAuthenticatedUser()
                     .RequireAssertion(async context =>

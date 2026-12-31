@@ -127,6 +127,212 @@ public sealed class AdminApiTests : IAsyncLifetime
     }
 
 
+    [Theory]
+    [InlineData(AdminRole, 200, 200, 200, 200)]
+    [InlineData(SeniorModeratorRole, 200, 403, 403, 403)]
+    [InlineData(ModeratorRole, 403, 403, 403, 403)]
+    [InlineData(UserRole, 403, 403, 403, 403)]
+    public async Task GameAccessRoleMatrix(string role, int read, int configure, int probe, int settings)
+    {
+        await Create(role, true);
+        client.DefaultRequestHeaders.Add("Origin", "https://app.example.test");
+        client.DefaultRequestHeaders.Add("X-IBCraft-Panel", "minecraft");
+        var url = Api + "minecraft";
+        var response = await client.GetAsync(url);
+        Assert.Equal(read, (int)response.StatusCode);
+        if (read == 200)
+        {
+            var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(role == AdminRole, json.GetProperty("canConfigure").GetBoolean());
+            if (role == SeniorModeratorRole)
+            {
+                Assert.Equal(JsonValueKind.Null, json.GetProperty("target").ValueKind);
+                Assert.Empty(json.GetProperty("targets").EnumerateArray());
+            }
+        }
+        Assert.Equal(read, (int)(await client.GetAsync(url + "/players")).StatusCode);
+        Assert.Equal(configure == 200 ? 204 : configure, (int)(await client.PutAsJsonAsync(url, new { enabled = false })).StatusCode);
+        Assert.Equal(probe, (int)(await client.PostAsync(url + "/test", null)).StatusCode);
+        Assert.Equal(settings, (int)(await client.GetAsync(Api + "settings/social")).StatusCode);
+        Assert.Equal(read == 200 ? 503 : 403, (int)(await client.PostAsJsonAsync(url + "/whitelist", new { name = "SyntheticUser" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(AdminRole, 200, 200, 200, 200, 200)]
+    [InlineData(SeniorModeratorRole, 200, 403, 403, 200, 403)]
+    [InlineData(ModeratorRole, 403, 403, 403, 200, 403)]
+    [InlineData(UserRole, 403, 403, 403, 403, 403)]
+    public async Task OrdinaryAccountRoleMatrix(string role, int edit, int email, int reset, int ban, int delete)
+    {
+        await Create(role, true);
+        var user = await Create(UserRole);
+        var url = Api + "users/" + user.Id;
+        Assert.Equal(edit, (int)(await client.PutAsJsonAsync(url, new { nickname = "FreshValidNick", user.Email })).StatusCode);
+        Assert.Equal(email, (int)(await client.PutAsJsonAsync(url, new { nickname = "FreshValidNick", email = "changed@example.test" })).StatusCode);
+        Assert.Equal(reset, (int)(await client.PatchAsJsonAsync(url + "/password", new { password, confirmPassword = password })).StatusCode);
+        Assert.Equal(ban, (int)(await client.PatchAsJsonAsync(url + "/ban", new { isBanned = true })).StatusCode);
+        Assert.Equal(ban, (int)(await client.PatchAsJsonAsync(url + "/ban", new { isBanned = false })).StatusCode);
+        Assert.Equal(delete, (int)(await client.DeleteAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SeniorCannotEscalateOrChangeStaffSelfOrOperatorAccount()
+    {
+        var senior = await Create(SeniorModeratorRole, true);
+        var admin = await Create(AdminRole);
+        var moderator = await Create(ModeratorRole);
+        var otherSenior = await Create(SeniorModeratorRole);
+        var op = await Create(UserRole);
+        var regular = await Create(UserRole);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+            db.MinecraftPlayers.Add(new MinecraftPlayerEntity { Uuid = Guid.NewGuid(), Name = op.Nikname!, UserId = op.Id, IsOperator = true, Whitelisted = true });
+            await db.SaveChangesAsync();
+        }
+        foreach (var target in new[] { senior, admin, moderator, otherSenior, op })
+        {
+            var url = Api + "users/" + target.Id;
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(url, new { nickname = "DeniedNick", target.Email })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PatchAsJsonAsync(url + "/ban", new { isBanned = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(url)).StatusCode);
+        }
+        foreach (var role in new[] { AdminRole, SeniorModeratorRole, ModeratorRole })
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(Api + "users/" + regular.Id,
+                new { nickname = regular.Nikname, regular.Email, role })).StatusCode);
+        var roles = await client.GetFromJsonAsync<JsonElement[]>(Api + "users?role=SeniorModerator");
+        Assert.All(roles!, x => Assert.Equal(SeniorModeratorRole, x.GetProperty("role").GetString()));
+        Assert.Contains(roles!, x => x.GetProperty("id").GetGuid() == senior.Id);
+    }
+
+    [Fact]
+    public async Task AdminCanAssignSeniorAndSeniorCannotRenameBoundGameIdentity()
+    {
+        await Create(AdminRole, true);
+        var senior = await Create(UserRole);
+        var ordinary = await Create(UserRole);
+        var promoted = await client.PutAsJsonAsync(Api + "users/" + senior.Id,
+            new { nickname = senior.Nikname, senior.Email, role = SeniorModeratorRole });
+        Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
+        Assert.Equal(SeniorModeratorRole, (await promoted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("role").GetString());
+        client.DefaultRequestHeaders.Remove("TestActor");
+        client.DefaultRequestHeaders.Add("TestActor", senior.Id.ToString());
+        var q = new QuestionnairePlayerEntity { Id = Guid.NewGuid(), UserId = ordinary.Id, Age = 20, Status = "Approved" };
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+            db.Questions.Add(q); await db.SaveChangesAsync();
+        }
+        var url = Api + "users/" + ordinary.Id;
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(url, new { nickname = "ApprovedNewNick", ordinary.Email })).StatusCode);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+            db.MinecraftPlayers.Add(new MinecraftPlayerEntity { Uuid = Guid.NewGuid(), Name = "ApprovedNewNick", UserId = ordinary.Id, Whitelisted = true });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(url, new { nickname = "WouldLoseUuid", ordinary.Email })).StatusCode);
+    }
+
+
+    [Fact]
+    public async Task SeniorCanModerateOrdinaryGhostButNotOperatorOrStaff()
+    {
+        await Create(SeniorModeratorRole, true);
+        var ordinary = await Create(UserRole);
+        var staff = await Create(ModeratorRole);
+        var ghost = Guid.NewGuid(); var op = Guid.NewGuid(); var privileged = Guid.NewGuid();
+        var rows = new List<MinecraftEntry> { new(ghost, ordinary.Nikname!), new(op, "SyntheticOp", true), new(privileged, staff.Nikname!) };
+        var bans = new List<MinecraftBan>();
+        var requests = new List<string>();
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        app.Configuration["MinecraftRcon:Port"] = port.ToString();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+            db.SiteSettings.Add(new SiteSettingsEntity { RconTarget = $"127.0.0.1:{port}" });
+            await db.SaveChangesAsync();
+        }
+        var fake = Task.Run(async () =>
+        {
+            async Task<(int Id, int Type, string Text)> Read(NetworkStream stream)
+            {
+                var size = new byte[4]; await stream.ReadExactlyAsync(size, stop.Token);
+                var body = new byte[System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(size)];
+                await stream.ReadExactlyAsync(body, stop.Token);
+                return (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(body),
+                    System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(4)),
+                    System.Text.Encoding.UTF8.GetString(body[8..^2]));
+            }
+            async Task Write(NetworkStream stream, int id, int type, string text)
+            {
+                var data = new byte[14 + System.Text.Encoding.UTF8.GetByteCount(text)];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data, data.Length - 4);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), id);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), type);
+                System.Text.Encoding.UTF8.GetBytes(text, data.AsSpan(12));
+                await stream.WriteAsync(data, stop.Token);
+            }
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    using var socket = await listener.AcceptTcpClientAsync(stop.Token);
+                    using var stream = socket.GetStream();
+                    var auth = await Read(stream);
+                    Assert.Equal(password, auth.Text); await Write(stream, auth.Id, 2, "");
+                    var command = await Read(stream); requests.Add(command.Text);
+                    var args = command.Text.Split(' ');
+                    object response = new MinecraftAction(true);
+                    switch (args[1])
+                    {
+                        case "snapshot": response = new MinecraftSnapshot(rows.ToArray(), bans.ToArray()); break;
+                        case "whitelist-remove": rows.RemoveAll(x => x.Uuid == Guid.Parse(args[2])); break;
+                        case "whitelist-restore": rows.Add(new(Guid.Parse(args[2]), args[3])); break;
+                        case "ban": bans.Add(new(Guid.Parse(args[2]), args[3], "Synthetic test", null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())); break;
+                        case "unban": bans.RemoveAll(x => x.Uuid == Guid.Parse(args[2])); break;
+                        default: Assert.Fail("Unexpected bridge command"); break;
+                    }
+                    var text = JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                    await Write(stream, command.Id, 0, "IBCRAFTSYNC1 " + text);
+                    var marker = await Read(stream); Assert.Equal("ibcraftsync marker", marker.Text);
+                    await Write(stream, marker.Id, 0, "IBCRAFTSYNC1 {\"marker\":true}");
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            catch (SocketException) when (stop.IsCancellationRequested) { }
+        });
+        try
+        {
+            client.DefaultRequestHeaders.Add("Origin", "https://app.example.test");
+            client.DefaultRequestHeaders.Add("X-IBCraft-Panel", "minecraft");
+            var url = Api + "minecraft";
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(url + "/sync", null)).StatusCode);
+            var view = await client.GetFromJsonAsync<JsonElement>(url + "/players");
+            var players = view.GetProperty("players").EnumerateArray().ToArray();
+            Assert.True(players.Single(x => x.GetProperty("uuid").GetGuid() == ghost).GetProperty("canManage").GetBoolean());
+            Assert.False(players.Single(x => x.GetProperty("uuid").GetGuid() == op).GetProperty("canManage").GetBoolean());
+            Assert.False(players.Single(x => x.GetProperty("uuid").GetGuid() == privileged).GetProperty("canManage").GetBoolean());
+            foreach (var denied in new[] { op, privileged })
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(url + "/whitelist/" + denied)).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(url + "/players/" + denied + "/ban", new { banned = true })).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(url + "/players/" + denied + "/bind", new { userId = staff.Id, ownershipVerified = true })).StatusCode);
+            }
+            Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(url + "/whitelist/" + ghost)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(url + "/whitelist/" + ghost + "/restore", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(url + "/players/" + ghost + "/ban", new { banned = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(url + "/players/" + ghost + "/ban", new { banned = false })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(url + "/players/" + ghost + "/bind", new { userId = ordinary.Id, ownershipVerified = true })).StatusCode);
+            Assert.DoesNotContain(requests, x => !x.EndsWith("snapshot") && (x.Contains(op.ToString()) || x.Contains(privileged.ToString())));
+        }
+        finally { stop.Cancel(); listener.Stop(); await fake; }
+    }
+
+
     private async Task<UserEntity> Create(string role, bool signIn = false, DateTime? created = null)
     {
         using var scope = app.Services.CreateScope();

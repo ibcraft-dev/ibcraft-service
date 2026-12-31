@@ -18,7 +18,9 @@ type AdminManagedUser = {
     createdAt: string | null;
     minecraftUsername: string | null;
     avatarIco?: string | null;
-    permissions: { canEdit: boolean; canChangeRole: boolean; canModerate: boolean; canDelete: boolean };
+    permissions: { canEdit: boolean; canChangeRole: boolean; canModerate: boolean; canDelete: boolean; canResetPassword?: boolean; canEditEmail?: boolean };
+    nicknameIdentityLinked?: boolean;
+    canEditNickname?: boolean;
     role: string;
     roles: string[];
     isBanned: boolean;
@@ -88,10 +90,10 @@ const fetchAdminLogout = async () => {
     }
 };
 
-const fetchAdminUsers = async (search?: string) => {
+const fetchAdminUsers = async (search?: string, role?: string) => {
     try {
         const response = await api.get<AdminManagedUser[]>("/api/admin/users", {
-            params: search ? { search } : undefined,
+            params: { search: search || undefined, role: role || undefined },
         });
         return { data: response.data, status: response.status };
     } catch (error) {

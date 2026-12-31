@@ -9,6 +9,7 @@ import style from "./server.module.css";
 type Player = {
     uuid: string; name: string; userId: string | null; whitelisted: boolean; isOperator: boolean;
     avatarIco?: string | null;
+    canManage?: boolean; canBind?: boolean;
     isBanned: boolean; banReason: string | null; banExpiresAtUnixMs: number | null;
 };
 type Mirror = { state: string; lastSuccess: number | null; players: Player[] };
@@ -101,18 +102,18 @@ export default function GameAccess({ enabled }: { enabled: boolean }) {
                     </div>
                 </div>
                 <div className={style.actions}>
-                    {!player.userId && <button className={style.control} disabled={!writable} onClick={() => {
+                    {!player.userId && player.canBind !== false && <button className={style.control} disabled={!writable} onClick={() => {
                         setSelected(player); setUserId(""); setVerified(false);
                     }}>Привязать</button>}
-                    {!player.whitelisted && !player.isOperator && <button className={style.control} disabled={!writable}
+                    {!player.whitelisted && !player.isOperator && player.canManage !== false && <button className={style.control} disabled={!writable}
                         onClick={() => { if (window.confirm("Восстановить " + player.name + " в whitelist?")) void apply(() =>
                             api.post(endpoint + "/whitelist/" + player.uuid + "/restore", {}, config), "Доступ восстановлен."); }}>Вернуть доступ</button>}
-                    {player.whitelisted && !player.isOperator && <button className={style.control} disabled={!writable}
+                    {player.whitelisted && !player.isOperator && player.canManage !== false && <button className={style.control} disabled={!writable}
                         onClick={() => { if (window.confirm("Убрать " + player.name + " из whitelist?")) void apply(() =>
                             api.delete(endpoint + "/whitelist/" + player.uuid, config), "Удалено из whitelist."); }}>Убрать доступ</button>}
-                    {!player.isOperator && player.whitelisted && !player.isBanned && <button className={style.control} disabled={!writable}
+                    {!player.isOperator && player.canManage !== false && player.whitelisted && !player.isBanned && <button className={style.control} disabled={!writable}
                         onClick={() => { setTemporary(player); setReason(""); setUntil(""); }}>Временный бан</button>}
-                    {!player.isOperator && (player.whitelisted || player.isBanned) && <button className={style.control} disabled={!writable}
+                    {!player.isOperator && player.canManage !== false && (player.whitelisted || player.isBanned) && <button className={style.control} disabled={!writable}
                         onClick={() => {
                             const banned = !player.isBanned;
                             if (window.confirm((banned ? "Забанить бессрочно " : "Разбанить ") + player.name + "?"))

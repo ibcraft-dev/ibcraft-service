@@ -130,8 +130,22 @@ namespace ibcraft.API.Endpoints
             return Results.Ok(data.Status);
         }
 
-        private static async Task<IResult> Delete([FromRoute] Guid id, IQuestionnaireService service)
+        private static async Task<bool> MayModifyLegacyQuestionnaire(Guid id, IbCraftDbContext db,
+            UserManager<UserEntity> users, HttpContext http)
         {
+            var actor = await AccountActor.Resolve(http.User, users);
+            if (actor is null) return false;
+            if (!actor.IsSenior) return true; // Preserve ordinary moderator legacy behavior.
+            var targetId = await db.Questions.Where(q => q.Id == id).Select(q => (Guid?)q.UserId).FirstOrDefaultAsync();
+            var target = targetId is null ? null : await users.FindByIdAsync(targetId.Value.ToString());
+            return target is not null && actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate &&
+                !await db.MinecraftPlayers.AnyAsync(p => p.UserId == target.Id && p.IsOperator);
+        }
+
+        private static async Task<IResult> Delete([FromRoute] Guid id, IQuestionnaireService service,
+            IbCraftDbContext db, UserManager<UserEntity> users, HttpContext http)
+        {
+            if (!await MayModifyLegacyQuestionnaire(id, db, users, http)) return Results.Forbid();
             await service.Delete(id);
             return Results.Ok();
         }
@@ -139,7 +153,8 @@ namespace ibcraft.API.Endpoints
         private static async Task<IResult> ApprovedUpdate([FromRoute] Guid id, IQuestionnaireService service,
             IbCraftDbContext db, UserManager<UserEntity> users, HttpContext http)
         {
-            async Task<IResult> Legacy() => Results.Ok(await service.Approve(id));
+            async Task<IResult> Legacy() => await MayModifyLegacyQuestionnaire(id, db, users, http)
+                ? Results.Ok(await service.Approve(id)) : Results.Forbid();
             var sync = http.RequestServices.GetService<MinecraftSync>();
             async Task<bool> Authorize()
             {
@@ -149,7 +164,8 @@ namespace ibcraft.API.Endpoints
                 var targetId = await db.Questions.Where(q => q.Id == id).Select(q => (Guid?)q.UserId).FirstOrDefaultAsync();
                 var target = targetId is null ? null : await users.FindByIdAsync(targetId.Value.ToString());
                 return actor is not null && target is not null &&
-                    actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate;
+                    actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate &&
+                    (!actor.IsSenior || !await db.MinecraftPlayers.AnyAsync(p => p.UserId == target.Id && p.IsOperator));
             }
             return sync is null ? await Legacy() : await sync.ApproveAsync(db, id, http.RequestAborted, Legacy, Authorize);
         }
@@ -157,7 +173,8 @@ namespace ibcraft.API.Endpoints
         private static async Task<IResult> RejectUpdate([FromRoute] Guid id, IQuestionnaireService service,
             IbCraftDbContext db, UserManager<UserEntity> users, HttpContext http)
         {
-            async Task<IResult> Legacy() => Results.Ok(await service.Reject(id));
+            async Task<IResult> Legacy() => await MayModifyLegacyQuestionnaire(id, db, users, http)
+                ? Results.Ok(await service.Reject(id)) : Results.Forbid();
             var sync = http.RequestServices.GetService<MinecraftSync>();
             return sync is null ? await Legacy() : await sync.RejectAsync(db, users, http, id, http.RequestAborted, Legacy);
         }

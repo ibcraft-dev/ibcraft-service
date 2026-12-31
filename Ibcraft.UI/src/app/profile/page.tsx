@@ -108,8 +108,9 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
     );
     const displayName = user.name;
     const isAdmin = user.roles?.includes("Admin") ?? false;
+    const isSenior = user.roles?.includes("SeniorModerator") ?? false;
     const isModerator = user.roles?.includes("Moderator") ?? false;
-    const userRoleLabel = isAdmin ? "Админ" : isModerator ? "Модератор" : "Обычный пользователь";
+    const userRoleLabel = isAdmin ? "Админ" : isSenior ? "Старший модератор" : isModerator ? "Модератор" : "Обычный пользователь";
 
     const handleLogout = async () => {
         await fetchLogout();
@@ -138,7 +139,7 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                         </div>
 
                         <div className={style.actions}>
-                            {(isAdmin || isModerator) && (
+                            {(isAdmin || isSenior || isModerator) && (
                                 <Link href="/admin/home" className={style.secondaryButton}>
                                     <ShieldAlert size={18} />
                                     Панель управления

@@ -45,6 +45,7 @@ internal static class ProfileConnections
         // The public sign-in screen only offers external providers. Staff can also use /admin/login.
         return !string.IsNullOrWhiteSpace(user.Email) && await users.HasPasswordAsync(user) &&
             (await users.IsInRoleAsync(user, AdminEndpoints.AdminRole) ||
+             await users.IsInRoleAsync(user, AdminEndpoints.SeniorModeratorRole) ||
              await users.IsInRoleAsync(user, AdminEndpoints.ModeratorRole));
     }
 

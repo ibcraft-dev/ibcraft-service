@@ -14,6 +14,7 @@ export default function AdminUsers() {
     const [selectedUser, setSelectedUser] = useState<AdminManagedUser | null>(null);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [search, setSearch] = useState("");
+    const [roleFilter, setRoleFilter] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [isLoading, setIsLoading] = useState(true);
@@ -35,7 +36,7 @@ export default function AdminUsers() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, pageSize]);
+    }, [search, roleFilter, pageSize]);
 
     useEffect(() => {
         let active = true;
@@ -43,7 +44,7 @@ export default function AdminUsers() {
         setOpenMenuId(null);
         const timer = window.setTimeout(
             async () => {
-                const response = await fetchAdminUsers(search.trim());
+                const response = await fetchAdminUsers(search.trim(), roleFilter);
                 if (!active) return;
                 setFailed(!response.data);
                 setUsers(response.data ?? []);
@@ -56,7 +57,7 @@ export default function AdminUsers() {
             active = false;
             window.clearTimeout(timer);
         };
-    }, [search, retry]);
+    }, [search, roleFilter, retry]);
 
     const totalAdmins = useMemo(() => users.filter((user) => user.role.toLowerCase() === "admin").length, [users]);
 
@@ -143,6 +144,11 @@ export default function AdminUsers() {
                             type="search"
                         />
                     </label>
+                    <select aria-label="Фильтр по роли" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                        <option value="">Все роли</option><option value="User">Пользователь</option>
+                        <option value="Moderator">Модератор</option><option value="SeniorModerator">Старший модератор</option>
+                        <option value="Admin">Администратор</option>
+                    </select>
                     <span role="status" className={style.toolbarStatus}>
                         {isLoading ? "Загрузка..." : message}
                     </span>
@@ -173,7 +179,7 @@ export default function AdminUsers() {
                                                         : style.roleUser
                                                 }
                                             >
-                                                {user.role}
+                                                {user.role === "SeniorModerator" ? "Старший модератор" : user.role}
                                             </em>
                                         </span>
                                         <small>{user.email || "Email не указан"}</small>

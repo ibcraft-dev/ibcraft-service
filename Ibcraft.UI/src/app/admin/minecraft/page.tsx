@@ -12,6 +12,7 @@ type Panel = {
     target: string | null;
     configured: boolean;
     enabled: boolean;
+    canConfigure: boolean;
 };
 
 const endpoint = "/api/admin/minecraft";
@@ -55,7 +56,7 @@ export default function MinecraftPage() {
     }, [load]);
 
     async function submit(test: boolean) {
-        if (!data || busy) return;
+        if (!data?.canConfigure || busy) return;
         setBusy(true);
         setMessage("");
         try {
@@ -91,7 +92,7 @@ export default function MinecraftPage() {
                 </dl>
                 <p>Статус проверяет бэкенд сайта. У игроков из другой сети доступность и задержка могут отличаться.</p>
             </div>
-            <div className={style.list}>
+            {data?.canConfigure && <div className={style.list}>
                 <div className={style.row}>
                     <h2>RCON</h2>
                     <span>{!data ? "—" : data.enabled ? "Включён" : "Выключен"}</span>
@@ -115,7 +116,7 @@ export default function MinecraftPage() {
                         disabled={busy || !data?.configured || !data.target || !data.enabled || selected !== saved}>Проверить подключение</button>
                 </div>
                 {message && <p role="status">{message}</p>}
-            </div>
+            </div>}
             <GameAccess enabled={data?.enabled === true} />
         </section>
     );

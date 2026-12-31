@@ -26,11 +26,11 @@ const routes = [
     { href: "/admin/request", title: "Заявки", Icon: ClipboardList },
     { href: "/admin/user", title: "Пользователи", Icon: UsersRound },
     { href: "/admin/notifications", title: "Оповещения", Icon: Bell },
-    { href: "/admin/minecraft", title: "Minecraft-сервер", Icon: Server, adminOnly: true },
+    { href: "/admin/minecraft", title: "Minecraft-сервер", Icon: Server, gameOnly: true },
     { href: "/admin/settings", title: "Настройки", Icon: Settings2, adminOnly: true },
 ];
 
-export default function AdminSideNav({ canManageSettings }: { canManageSettings: boolean }) {
+export default function AdminSideNav({ canManageSettings, canManageGame }: { canManageSettings: boolean; canManageGame: boolean }) {
     const [collapsed, setCollapsed] = useState(false);
     const [open, setOpen] = useState(false);
     const [unread, setUnread] = useState(0);
@@ -81,7 +81,7 @@ export default function AdminSideNav({ canManageSettings }: { canManageSettings:
 
     const navigation = (
         <nav aria-label="Администрирование" className={style.nav}>
-            {routes.filter(route => !route.adminOnly || canManageSettings).map(({ href, title, Icon }) => {
+            {routes.filter(route => (!route.adminOnly || canManageSettings) && (!route.gameOnly || canManageGame)).map(({ href, title, Icon }) => {
                 const count = href === "/admin/notifications" ? unread : 0;
                 return (
                     <Link

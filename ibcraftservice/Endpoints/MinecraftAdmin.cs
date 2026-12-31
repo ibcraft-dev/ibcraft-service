@@ -25,17 +25,20 @@ public static class MinecraftAdmin
 
     public static void MapMinecraftAdmin(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/admin/minecraft").RequireAuthorization("AdministratorOnly");
-        group.MapGet("", async (IbCraftDbContext db, MinecraftStatus status, RconCheck rcon, CancellationToken ct) =>
+        var group = app.MapGroup("/api/admin/minecraft").RequireAuthorization("GameAccessModeration");
+        group.MapGet("", async (IbCraftDbContext db, MinecraftStatus status, RconCheck rcon, UserManager<UserEntity> users, HttpContext http, CancellationToken ct) =>
         {
+            var actor = await AccountActor.Resolve(http.User, users);
+            if (actor is not { CanManageGameAccess: true }) return Results.Forbid();
             var target = await db.CurrentSiteSettings.Select(s => s.RconTarget).FirstOrDefaultAsync(ct);
             return Results.Ok(new
             {
                 server = await status.GetAsync(ct),
                 enabled = target != null,
-                target = rcon.Allowed(target) ? target : null,
-                targets = rcon.Targets,
-                configured = rcon.Configured
+                canConfigure = actor.IsAdmin,
+                target = actor.IsAdmin && rcon.Allowed(target) ? target : null,
+                targets = actor.IsAdmin ? rcon.Targets : [],
+                configured = actor.IsAdmin && rcon.Configured
             });
         });
         group.MapPut("", async (ConnectionRequest input, IbCraftDbContext db, RconCheck rcon, HttpContext http) =>
@@ -53,13 +56,37 @@ public static class MinecraftAdmin
             row.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
-        group.MapGet("players", async (IbCraftDbContext db, MinecraftSync sync, CancellationToken ct) =>
+        }).RequireAuthorization("AdministratorOnly");
+        group.MapGet("players", async (IbCraftDbContext db, MinecraftSync sync, UserManager<UserEntity> users, HttpContext http, CancellationToken ct) =>
         {
+            var actor = await AccountActor.Resolve(http.User, users);
+            if (actor is not { CanManageGameAccess: true }) return Results.Forbid();
             // Avatar is selected only through the verified UserId FK, never a nickname match.
             var rows = await db.MinecraftPlayers.AsNoTracking().OrderBy(x => x.Name)
                 .Select(x => new { Player = x, Avatar = x.User == null ? null : x.User.UserAvatar }).ToListAsync(ct);
-            return Results.Ok(new { state = sync.State, lastSuccess = sync.LastSuccess, players = rows.Select(x => MinecraftSync.View(x.Player, x.Avatar)) });
+            var ids = rows.Where(x => x.Player.UserId != null).Select(x => x.Player.UserId!.Value).ToArray();
+            var memberships = await (from member in db.UserRoles
+                                     join role in db.Roles on member.RoleId equals role.Id
+                                     where ids.Contains(member.UserId) && role.Name != null
+                                     select new { member.UserId, role.Name }).ToListAsync(ct);
+            var roles = memberships.ToLookup(m => m.UserId, m => m.Name!);
+            var staffNames = actor.IsSenior
+                ? (await (from member in db.UserRoles
+                          join role in db.Roles on member.RoleId equals role.Id
+                          join user in db.Users on member.UserId equals user.Id
+                          where user.Nikname != null && (role.Name == AdminEndpoints.AdminRole ||
+                              role.Name == AdminEndpoints.SeniorModeratorRole || role.Name == AdminEndpoints.ModeratorRole)
+                          select user.Nikname!).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return Results.Ok(new { state = sync.State, lastSuccess = sync.LastSuccess, players = rows.Select(x =>
+            {
+                var player = x.Player;
+                var canManage = !player.IsOperator && (player.UserId is { } id
+                    ? actor.For(id, roles[id].ToList()).CanModerate
+                    : !staffNames.Contains(player.Name));
+                var canBind = player.UserId is null && (actor.IsAdmin || !player.IsOperator && !staffNames.Contains(player.Name));
+                return MinecraftSync.View(player, x.Avatar, canManage, canBind);
+            }) });
         });
         group.MapPost("sync", async (IbCraftDbContext db, MinecraftSync sync, HttpContext http) =>
         {
@@ -87,7 +114,16 @@ public static class MinecraftAdmin
             if (!FromPanel(http)) return Results.Forbid();
             if (!input.OwnershipVerified || input.UserId == Guid.Empty) return Results.BadRequest();
             return await sync.BindPlayerAsync(db, uuid, input.UserId, http.RequestAborted,
-                async () => await AccountActor.Resolve(http.User, users) is { IsAdmin: true });
+                async () => await AccountActor.Resolve(http.User, users) is { CanManageGameAccess: true },
+                async player =>
+                {
+                    var actor = await AccountActor.Resolve(http.User, users);
+                    if (actor is not { CanManageGameAccess: true }) return false;
+                    if (actor.IsAdmin) return true;
+                    if (player.IsOperator || await MinecraftSync.IsStaffNameAsync(db, player.Name, http.RequestAborted)) return false;
+                    var target = await users.FindByIdAsync(input.UserId.ToString());
+                    return target is not null && actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate;
+                });
         });
         group.MapPost("players/{uuid:guid}/ban", async (Guid uuid, BanRequest input, IbCraftDbContext db,
             MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
@@ -100,7 +136,7 @@ public static class MinecraftAdmin
             if (!FromPanel(http)) return Results.Forbid();
             var target = await db.CurrentSiteSettings.Select(s => s.RconTarget).FirstOrDefaultAsync();
             return Results.Ok(new { result = await rcon.VerifyAsync(target, http.RequestAborted) });
-        });
+        }).RequireAuthorization("AdministratorOnly");
     }
 
     // The Origin allowlist is enforced by UseApiSafety before these endpoints.
