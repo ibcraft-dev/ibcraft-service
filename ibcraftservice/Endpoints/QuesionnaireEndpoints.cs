@@ -141,17 +141,17 @@ namespace ibcraft.API.Endpoints
         {
             async Task<IResult> Legacy() => Results.Ok(await service.Approve(id));
             var sync = http.RequestServices.GetService<MinecraftSync>();
-            if (sync is not null && await db.CurrentSiteSettings.Select(s => s.RconTarget).FirstOrDefaultAsync() != null)
+            async Task<bool> Authorize()
             {
-                if (string.IsNullOrEmpty(http.Request.Headers.Origin)) return Results.Forbid();
+                if (string.IsNullOrEmpty(http.Request.Headers.Origin) || http.Request.Headers["X-IBCraft-Panel"] != "minecraft")
+                    return false;
                 var actor = await AccountActor.Resolve(http.User, users);
                 var targetId = await db.Questions.Where(q => q.Id == id).Select(q => (Guid?)q.UserId).FirstOrDefaultAsync();
-                if (targetId is null) return Results.NotFound();
-                var target = await users.FindByIdAsync(targetId.Value.ToString());
-                if (actor is null || target is null || !actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate)
-                    return Results.Forbid();
+                var target = targetId is null ? null : await users.FindByIdAsync(targetId.Value.ToString());
+                return actor is not null && target is not null &&
+                    actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate;
             }
-            return sync is null ? await Legacy() : await sync.ApproveAsync(db, id, http.RequestAborted, Legacy);
+            return sync is null ? await Legacy() : await sync.ApproveAsync(db, id, http.RequestAborted, Legacy, Authorize);
         }
 
         private static async Task<IResult> RejectUpdate([FromRoute] Guid id, IQuestionnaireService service,

@@ -78,7 +78,7 @@ const fetchAdminQuestionnaires = async () => {
 
 const approveQuestionnaire = async (id: string) => {
     try {
-        const response = await api.put(`/api/questionnaire/${id}/approved`);
+        const response = await api.put(`/api/questionnaire/${id}/approved`, undefined, { headers: { "X-IBCraft-Panel": "minecraft" }, timeout: 30000 });
         return { data: response.data, status: response.status };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {
@@ -92,7 +92,7 @@ const approveQuestionnaire = async (id: string) => {
 
 const rejectQuestionnaire = async (id: string) => {
     try {
-        const response = await api.put(`/api/questionnaire/${id}/reject`);
+        const response = await api.put(`/api/questionnaire/${id}/reject`, undefined, { headers: { "X-IBCraft-Panel": "minecraft" }, timeout: 30000 });
         return { data: response.data, status: response.status };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {

@@ -125,6 +125,7 @@ public sealed class MinecraftSync(RconCheck rcon)
         Guid? uuid, string? name, bool restore, CancellationToken ct) =>
         Locked<IResult>(async () =>
         {
+            if (await AccountActor.Resolve(http.User, users) is not { IsAdmin: true }) return Results.Forbid();
             var target = await Target(db, ct);
             if (target is null) return Unavailable();
             await Refresh(db, target, ct);
@@ -163,8 +164,9 @@ public sealed class MinecraftSync(RconCheck rcon)
         }, Unavailable, ct);
 
     public Task<IResult> BindPlayerAsync(IbCraftDbContext db, Guid uuid, Guid userId,
-        CancellationToken ct) => Locked<IResult>(async () =>
+        CancellationToken ct, Func<Task<bool>>? authorize = null) => Locked<IResult>(async () =>
     {
+        if (authorize is not null && !await authorize()) return Results.Forbid();
         var target = await Target(db, ct);
         if (target is null) return Unavailable();
         await Refresh(db, target, ct);
@@ -186,13 +188,15 @@ public sealed class MinecraftSync(RconCheck rcon)
     // Used by new questionnaire approvals. Existing records are preserved and must be
     // manually linked after verification; a nickname alone cannot claim a reserved identity.
     public Task<IResult> ApproveAsync(IbCraftDbContext db, Guid questionId, CancellationToken ct,
-        Func<Task<IResult>> legacy) => Locked<IResult>(async () =>
+        Func<Task<IResult>> legacy, Func<Task<bool>>? authorize = null) => Locked<IResult>(async () =>
     {
         var target = await Target(db, ct);
         if (target is null) return await legacy();
+        if (authorize is not null && !await authorize()) return Results.Forbid();
         await Refresh(db, target, ct);
         // A concurrent nickname/account edit cannot turn a fresh game identity into a wrong website binding.
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (authorize is not null && !await authorize()) return Results.Forbid();
         var question = await db.Questions.Include(x => x.User).FirstOrDefaultAsync(q => q.Id == questionId, ct);
         if (question is null) return Results.NotFound();
         if (question.Age < 13)
@@ -249,7 +253,8 @@ public sealed class MinecraftSync(RconCheck rcon)
     {
         var target = await Target(db, ct);
         if (target is null) return await legacy();
-        if (string.IsNullOrEmpty(http.Request.Headers.Origin)) return Results.Forbid();
+        if (string.IsNullOrEmpty(http.Request.Headers.Origin) || http.Request.Headers["X-IBCraft-Panel"] != "minecraft")
+            return Results.Forbid();
         var question = await db.Questions.FirstOrDefaultAsync(q => q.Id == questionId, ct);
         if (question is null) return Results.NotFound();
         var player = await db.MinecraftPlayers.SingleOrDefaultAsync(x => x.UserId == question.UserId, ct);

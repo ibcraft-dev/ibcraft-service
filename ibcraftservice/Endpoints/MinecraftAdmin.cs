@@ -80,11 +80,12 @@ public static class MinecraftAdmin
             if (!FromPanel(http)) return Results.Forbid();
             return await sync.WhitelistAsync(db, users, http, uuid, null, true, http.RequestAborted);
         });
-        group.MapPost("players/{uuid:guid}/bind", async (Guid uuid, BindRequest input, IbCraftDbContext db, MinecraftSync sync, HttpContext http) =>
+        group.MapPost("players/{uuid:guid}/bind", async (Guid uuid, BindRequest input, IbCraftDbContext db, MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
         {
             if (!FromPanel(http)) return Results.Forbid();
             if (!input.OwnershipVerified || input.UserId == Guid.Empty) return Results.BadRequest();
-            return await sync.BindPlayerAsync(db, uuid, input.UserId, http.RequestAborted);
+            return await sync.BindPlayerAsync(db, uuid, input.UserId, http.RequestAborted,
+                async () => await AccountActor.Resolve(http.User, users) is { IsAdmin: true });
         });
         group.MapPost("players/{uuid:guid}/ban", async (Guid uuid, BanRequest input, IbCraftDbContext db,
             MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
