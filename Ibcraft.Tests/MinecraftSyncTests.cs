@@ -117,6 +117,61 @@ public sealed class MinecraftSyncTests : IAsyncLifetime
         Assert.True((await rcon.UnbanAsync(target, ghost, "ReservedNick", default)).Ok);
     }
 
+    [Fact]
+    public async Task LuckPermsRolesPreserveKnownDataOnUnknownAndClearOnlyOnVerifiedEmpty()
+    {
+        whitelist[0] = new(ghost, "ReservedNick", false,
+        [
+            new("admin", "§cАдмин", "#000000"),
+            new("default", "Player", "#ffffff"),
+            new("player", "Default", "#000000"),
+            new("VIP", "VIP", "#Ab12Cd"),
+            new("vip", "Duplicate", "#FFFFFF"),
+            new("helper", "Помощник", "url(https://example.test/)"),
+        ]);
+        // The same player can be present in both lists; whitelist confirmed roles win.
+        bans[0] = bans[0] with { Roles = [new("different", "Wrong", "#FFFFFF")] };
+        Assert.True(await sync.PullAsync(db, default));
+        var player = await db.MinecraftPlayers.SingleAsync();
+        var roles = JsonSerializer.Deserialize<MinecraftGroup[]>(player.LuckPermsRolesJson!, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Equal(3, roles.Length);
+        Assert.Equal("Админ", roles[0].Label);
+        Assert.Equal("#000000", roles[0].Color);
+        Assert.Equal("VIP", roles[1].Name);
+        Assert.Equal("#AB12CD", roles[1].Color);
+        Assert.Null(roles[2].Color);
+        var known = player.LuckPermsRolesJson;
+        var knownAt = player.LuckPermsRolesUpdatedUnixMs;
+        whitelist[0] = whitelist[0] with { Roles = null };
+        bans[0] = bans[0] with { Roles = null };
+        Assert.True(await sync.PullAsync(db, default));
+        Assert.Equal(known, player.LuckPermsRolesJson);
+        Assert.Equal(knownAt, player.LuckPermsRolesUpdatedUnixMs);
+        whitelist[0] = whitelist[0] with { Roles = [new("bad name!", "Bad", "#AAAAAA")] };
+        Assert.True(await sync.PullAsync(db, default));
+        Assert.Equal(known, player.LuckPermsRolesJson);
+        whitelist[0] = whitelist[0] with { Roles = [] };
+        Assert.True(await sync.PullAsync(db, default));
+        Assert.Equal("[]", player.LuckPermsRolesJson);
+        Assert.NotNull(player.LuckPermsRolesUpdatedUnixMs);
+    }
+
+    [Fact]
+    public async Task BanOnlyLuckPermsMembershipIsImportedAndNullDoesNotErase()
+    {
+        whitelist.Clear();
+        bans[0] = bans[0] with { Roles = [new("veteran", "Ветеран", "#112233")] };
+        Assert.True(await sync.PullAsync(db, default));
+        var player = await db.MinecraftPlayers.SingleAsync();
+        Assert.False(player.Whitelisted);
+        Assert.Contains("veteran", player.LuckPermsRolesJson!);
+        var known = player.LuckPermsRolesJson;
+        bans[0] = bans[0] with { Roles = null };
+        Assert.True(await sync.PullAsync(db, default));
+        Assert.Equal(known, player.LuckPermsRolesJson);
+    }
+
+
     private async Task Serve()
     {
         try

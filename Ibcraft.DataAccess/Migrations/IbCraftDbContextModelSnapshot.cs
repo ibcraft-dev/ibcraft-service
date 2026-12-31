@@ -113,6 +113,8 @@ namespace Ibcraft.DataAccess.Migrations
                     b.Property<long?>("BanExpiresAtUnixMs").HasColumnType("bigint");
                     b.Property<long?>("BanCreatedAtUnixMs").HasColumnType("bigint");
                     b.Property<long>("LastSyncedUnixMs").HasColumnType("bigint");
+                    b.Property<string>("LuckPermsRolesJson").HasColumnType("text");
+                    b.Property<long?>("LuckPermsRolesUpdatedUnixMs").HasColumnType("bigint");
                     b.HasKey("Uuid");
                     b.HasIndex("UserId").IsUnique();
                     b.ToTable("MinecraftPlayers");

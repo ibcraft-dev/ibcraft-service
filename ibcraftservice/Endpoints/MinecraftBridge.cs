@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 
 namespace ibcraft.API.Endpoints;
 
-public record MinecraftEntry(Guid Uuid, string Name, bool Operator = false);
-public record MinecraftBan(Guid Uuid, string Name, string Reason, long? ExpiresAtUnixMs, long CreatedAtUnixMs, bool Operator = false);
+public record MinecraftGroup(string Name, string? Label, string? Color);
+public record MinecraftEntry(Guid Uuid, string Name, bool Operator = false, MinecraftGroup[]? Roles = null);
+public record MinecraftBan(Guid Uuid, string Name, string Reason, long? ExpiresAtUnixMs, long CreatedAtUnixMs, bool Operator = false, MinecraftGroup[]? Roles = null);
 public record MinecraftSnapshot(MinecraftEntry[] Whitelist, MinecraftBan[] Bans);
 public record MinecraftAction(bool Ok, Guid? Uuid = null, string? Name = null, bool? Created = null);
 

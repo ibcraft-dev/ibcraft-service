@@ -10,6 +10,8 @@ type Player = {
     uuid: string; name: string; userId: string | null; whitelisted: boolean; isOperator: boolean;
     avatarIco?: string | null;
     canManage?: boolean; canBind?: boolean;
+    gameRoles?: { name: string; label: string; color: string | null }[] | null;
+    gameRolesUpdatedAtUnixMs?: number | null;
     isBanned: boolean; banReason: string | null; banExpiresAtUnixMs: number | null;
 };
 type Mirror = { state: string; lastSuccess: number | null; players: Player[] };
@@ -90,12 +92,27 @@ export default function GameAccess({ enabled }: { enabled: boolean }) {
             <button type="button" className={style.control} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>Все UUID</button>
             <input type="search" className={style.select} value={search} onChange={e => setSearch(e.target.value)} aria-label="Поиск игрового UUID" placeholder="Имя или UUID" />
         </div>
+        {rows.some(player => player.gameRoles == null) &&
+            <p className={style.roleNotice}>Роли LuckPerms для части игроков ещё не получены.</p>}
         <div className={style.players}>
             {rows.map(player => <article key={player.uuid} className={style.player}>
                 <div className={style.playerIdentity}>
                     <PlayerAvatar minecraftUsername={player.name} avatarIco={player.userId ? player.avatarIco : null} size={44} />
                     <div className={style.playerDetails}>
-                    <strong>{player.name}</strong> {player.isOperator && <small>OP</small>}
+                    <div className={style.playerHeading}>
+                        <strong>{player.name}</strong> {player.isOperator && <small>OP</small>}
+                        {!!player.gameRoles?.length && <span className={style.gameRoles} aria-label="Роли Minecraft (LuckPerms)">
+                            {player.gameRoles.map(role => {
+                                const color = role.color && /^#[0-9a-f]{6}$/i.test(role.color) ? role.color : undefined;
+                                const title = "LuckPerms: " + role.name + (player.gameRolesUpdatedAtUnixMs != null
+                                    ? " · " + new Date(player.gameRolesUpdatedAtUnixMs).toLocaleString("ru-RU") : "");
+                                return <span key={role.name.toLowerCase()} className={style.gameRole} title={title}>
+                                    {color && <span className={style.roleColor} style={{ backgroundColor: color }} aria-hidden="true" />}
+                                    {role.label}
+                                </span>;
+                            })}
+                        </span>}
+                    </div>
                     <p className={style.uuid}>{player.uuid}</p>
                     <p>{player.userId ? "Аккаунт связан" : "Резерв (без аккаунта)"} · {player.whitelisted ? "В whitelist" : "Нет в whitelist"}</p>
                     {player.isBanned && <p>Бан: {player.banReason}<br />{player.banExpiresAtUnixMs == null ? "Бессрочно" : "До " + new Date(player.banExpiresAtUnixMs).toLocaleString("ru-RU")}</p>}

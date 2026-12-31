@@ -13,6 +13,9 @@ public sealed class MinecraftPlayerEntity
     public long? BanExpiresAtUnixMs { get; set; }
     public long? BanCreatedAtUnixMs { get; set; }
     public long LastSyncedUnixMs { get; set; }
+    // Null means unknown; "[]" means known no elevated LuckPerms groups.
+    public string? LuckPermsRolesJson { get; set; }
+    public long? LuckPermsRolesUpdatedUnixMs { get; set; }
 
     public bool IsBanned(long now) => BanReason is not null &&
         (BanExpiresAtUnixMs is null || BanExpiresAtUnixMs > now);

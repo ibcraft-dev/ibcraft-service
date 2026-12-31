@@ -20,6 +20,8 @@ public sealed class MinecraftSync(RconCheck rcon)
         player.Uuid, player.Name, player.UserId, player.Whitelisted, player.IsOperator,
         avatarIco = player.UserId is null ? null : avatarIco,
         canManage, canBind,
+        gameRoles = MinecraftRoleMirror.Read(player),
+        gameRolesUpdatedAtUnixMs = player.LuckPermsRolesUpdatedUnixMs,
         isBanned = player.IsBanned(Now),
         player.BanReason, player.BanExpiresAtUnixMs, player.BanCreatedAtUnixMs, player.LastSyncedUnixMs
     };
@@ -75,6 +77,7 @@ public sealed class MinecraftSync(RconCheck rcon)
             var row = Get(entry.Uuid, entry.Name);
             row.Whitelisted = true;
             row.IsOperator = entry.Operator;
+            MinecraftRoleMirror.Apply(row, entry.Roles, now);
         }
         foreach (var entry in snapshot.Bans.Where(x => x.ExpiresAtUnixMs is null || x.ExpiresAtUnixMs > now)
                      .GroupBy(x => x.Uuid).Select(g => g.OrderByDescending(x => x.ExpiresAtUnixMs ?? long.MaxValue)
@@ -85,6 +88,9 @@ public sealed class MinecraftSync(RconCheck rcon)
             row.BanReason = entry.Reason;
             row.BanCreatedAtUnixMs = entry.CreatedAtUnixMs;
             row.BanExpiresAtUnixMs = entry.ExpiresAtUnixMs;
+            // A known whitelist membership takes precedence; a null lookup never erases it.
+            if (row.LuckPermsRolesUpdatedUnixMs != now)
+                MinecraftRoleMirror.Apply(row, entry.Roles, now);
         }
         await db.SaveChangesAsync(ct);
         LastSuccess = now;
