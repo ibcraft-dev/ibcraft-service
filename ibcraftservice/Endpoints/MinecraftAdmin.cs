@@ -56,8 +56,10 @@ public static class MinecraftAdmin
         });
         group.MapGet("players", async (IbCraftDbContext db, MinecraftSync sync, CancellationToken ct) =>
         {
-            var rows = await db.MinecraftPlayers.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct);
-            return Results.Ok(new { state = sync.State, lastSuccess = sync.LastSuccess, players = rows.Select(MinecraftSync.View) });
+            // Avatar is selected only through the verified UserId FK, never a nickname match.
+            var rows = await db.MinecraftPlayers.AsNoTracking().OrderBy(x => x.Name)
+                .Select(x => new { Player = x, Avatar = x.User == null ? null : x.User.UserAvatar }).ToListAsync(ct);
+            return Results.Ok(new { state = sync.State, lastSuccess = sync.LastSuccess, players = rows.Select(x => MinecraftSync.View(x.Player, x.Avatar)) });
         });
         group.MapPost("sync", async (IbCraftDbContext db, MinecraftSync sync, HttpContext http) =>
         {

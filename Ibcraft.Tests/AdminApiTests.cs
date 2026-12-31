@@ -101,6 +101,32 @@ public sealed class AdminApiTests : IAsyncLifetime
         await connection.DisposeAsync();
     }
 
+    [Fact]
+    public async Task MinecraftPlayerAvatarsRequireVerifiedForeignKeyNotMatchingNickname()
+    {
+        await Create(AdminRole, true);
+        var account = await Create(UserRole);
+        var linked = Guid.NewGuid();
+        var ghost = Guid.NewGuid();
+        const string image = "/static/avatars/test-game-avatar.png";
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IbCraftDbContext>();
+            var user = await db.Users.FindAsync(account.Id);
+            user!.UserAvatar = image;
+            // Deliberately use the same name for two game identities. Only the FK is proof.
+            db.MinecraftPlayers.AddRange(
+                new MinecraftPlayerEntity { Uuid = linked, Name = account.Nikname!, UserId = account.Id, Whitelisted = true },
+                new MinecraftPlayerEntity { Uuid = ghost, Name = account.Nikname!, Whitelisted = true });
+            await db.SaveChangesAsync();
+        }
+        var result = await client.GetFromJsonAsync<JsonElement>(Api + "minecraft/players");
+        var rows = result.GetProperty("players").EnumerateArray().ToArray();
+        Assert.Equal(image, rows.Single(x => x.GetProperty("uuid").GetGuid() == linked).GetProperty("avatarIco").GetString());
+        Assert.Equal(JsonValueKind.Null, rows.Single(x => x.GetProperty("uuid").GetGuid() == ghost).GetProperty("avatarIco").ValueKind);
+    }
+
+
     private async Task<UserEntity> Create(string role, bool signIn = false, DateTime? created = null)
     {
         using var scope = app.Services.CreateScope();

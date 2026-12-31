@@ -15,9 +15,10 @@ public sealed class MinecraftSync(RconCheck rcon)
     public string State { get; private set; } = "disabled";
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    public static object View(MinecraftPlayerEntity player) => new
+    public static object View(MinecraftPlayerEntity player, string? avatarIco = null) => new
     {
         player.Uuid, player.Name, player.UserId, player.Whitelisted, player.IsOperator,
+        avatarIco = player.UserId is null ? null : avatarIco,
         isBanned = player.IsBanned(Now),
         player.BanReason, player.BanExpiresAtUnixMs, player.BanCreatedAtUnixMs, player.LastSyncedUnixMs
     };

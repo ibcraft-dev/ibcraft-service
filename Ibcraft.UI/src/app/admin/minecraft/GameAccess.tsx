@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "@/shared/api/api";
 import { isAxiosError } from "axios";
+import PlayerAvatar from "@components/PlayerAvatar";
 import style from "./server.module.css";
 
 type Player = {
     uuid: string; name: string; userId: string | null; whitelisted: boolean; isOperator: boolean;
+    avatarIco?: string | null;
     isBanned: boolean; banReason: string | null; banExpiresAtUnixMs: number | null;
 };
 type Mirror = { state: string; lastSuccess: number | null; players: Player[] };
@@ -89,11 +91,14 @@ export default function GameAccess({ enabled }: { enabled: boolean }) {
         </div>
         <div className={style.players}>
             {rows.map(player => <article key={player.uuid} className={style.player}>
-                <div>
+                <div className={style.playerIdentity}>
+                    <PlayerAvatar minecraftUsername={player.name} avatarIco={player.userId ? player.avatarIco : null} size={44} />
+                    <div className={style.playerDetails}>
                     <strong>{player.name}</strong> {player.isOperator && <small>OP</small>}
                     <p className={style.uuid}>{player.uuid}</p>
                     <p>{player.userId ? "Аккаунт связан" : "Резерв (без аккаунта)"} · {player.whitelisted ? "В whitelist" : "Нет в whitelist"}</p>
                     {player.isBanned && <p>Бан: {player.banReason}<br />{player.banExpiresAtUnixMs == null ? "Бессрочно" : "До " + new Date(player.banExpiresAtUnixMs).toLocaleString("ru-RU")}</p>}
+                    </div>
                 </div>
                 <div className={style.actions}>
                     {!player.userId && <button className={style.control} disabled={!writable} onClick={() => {
