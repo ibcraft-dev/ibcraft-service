@@ -73,6 +73,7 @@ public sealed class AdminApiTests : IAsyncLifetime
         builder.Configuration["MinecraftRcon:Password"] = password;
         services.AddSingleton<MinecraftStatus>();
         services.AddSingleton<RconCheck>();
+        services.AddSingleton<MinecraftSync>();
         app = builder.Build();
         app.UseApiSafety(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "https://app.example.test" });
         app.UseAuthentication();
@@ -839,6 +840,10 @@ public sealed class AdminApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(url, settings)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(url + "/test", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(url + "/players")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(url + "/sync", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(url + "/whitelist", new { name = "Synthetic" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(url + "/players/" + Guid.NewGuid() + "/ban", new { banned = true })).StatusCode);
         client.DefaultRequestHeaders.Remove("TestActor");
         client.DefaultRequestHeaders.Remove("TestRole");
         await Create(AdminRole, true);

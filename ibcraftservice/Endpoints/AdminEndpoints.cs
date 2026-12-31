@@ -132,7 +132,9 @@ public static class AdminEndpoints
                                  where ids.Contains(member.UserId) && role.Name != null
                                  select new { member.UserId, role.Name }).ToListAsync();
         var roles = memberships.ToLookup(m => m.UserId, m => m.Name!);
-        return Results.Ok(users.Select(user => ToAdminUserResponse(user, roles[user.Id].ToList(), actor)));
+        var gamePlayers = await db.MinecraftPlayers.AsNoTracking().Where(p => p.UserId != null && ids.Contains(p.UserId.Value))
+            .ToDictionaryAsync(p => p.UserId!.Value);
+        return Results.Ok(users.Select(user => ToAdminUserResponse(user, roles[user.Id].ToList(), actor, gamePlayers.GetValueOrDefault(user.Id))));
     }
 
     private static Task<IResult> UpdateUser(
@@ -160,6 +162,8 @@ public static class AdminEndpoints
             if (nickname != user.Nikname && actor.Id == id &&
                 await db.Questions.AnyAsync(q => q.UserId == id && q.Status == "Approved"))
                 return Results.Forbid();
+            if (nickname != user.Nikname && await db.MinecraftPlayers.AnyAsync(p => p.UserId == id))
+                return Results.Conflict(new { message = "Связанный игровой UUID нельзя переименовать без переноса игровой личности." });
             // An external account can still be waiting for its first Minecraft nickname.
             if ((string.IsNullOrEmpty(nickname) && !string.IsNullOrEmpty(user.Nikname)) ||
                 nickname?.Length > UserEntityFactory.MAX_NIKNAME_LENGTH)
@@ -222,10 +226,20 @@ public static class AdminEndpoints
             return result.Succeeded ? Results.Ok() : IdentityError(result);
         });
 
-    private static Task<IResult> ToggleUserBan(
+    private static async Task<IResult> ToggleUserBan(
         Guid id, HttpContext context, [FromBody] AdminBanUserRequest request,
-        [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db) =>
-        WithAccount(id, context, userManager, db, async (user, actor, roles, permissions) =>
+        [FromServices] UserManager<UserEntity> userManager, [FromServices] IbCraftDbContext db)
+    {
+        if (context.RequestServices.GetService<MinecraftSync>() is { } sync)
+        {
+            // Validate origin before any game-side mutation. Legacy site-only routes are unchanged.
+            if (await db.MinecraftPlayers.AnyAsync(x => x.UserId == id) &&
+                (string.IsNullOrEmpty(context.Request.Headers.Origin) || context.Request.Headers["X-IBCraft-Panel"] != "minecraft"))
+                return Results.Forbid();
+            var game = await sync.ModerateAccountAsync(db, userManager, context, id, request.IsBanned, context.RequestAborted);
+            if (game is not null) return game;
+        }
+        return await WithAccount(id, context, userManager, db, async (user, actor, roles, permissions) =>
         {
             if (!permissions.CanModerate) return Results.Forbid();
             user.LockoutEnabled = true;
@@ -239,6 +253,7 @@ public static class AdminEndpoints
             var update = await userManager.UpdateAsync(user);
             return update.Succeeded ? Results.Ok(ToAdminUserResponse(user, roles, actor)) : IdentityError(update);
         });
+    }
 
     private static Task<IResult> DeleteUser(
         Guid id, HttpContext context,
@@ -494,7 +509,7 @@ public static class AdminEndpoints
         return IsSafeModpackUrl(value);
     }
 
-    private static object ToAdminUserResponse(UserEntity user, IList<string> roles, AccountActor actor)
+    internal static object ToAdminUserResponse(UserEntity user, IList<string> roles, AccountActor actor, MinecraftPlayerEntity? game = null)
     {
         var isBanned = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow;
 
@@ -509,7 +524,8 @@ public static class AdminEndpoints
             role = AccountActor.HighestRole(roles),
             permissions = actor.For(user.Id, roles),
             roles,
-            isBanned
+            isBanned = isBanned || game?.IsBanned(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) == true,
+            minecraftPlayer = game is null ? null : MinecraftSync.View(game)
         };
     }
 

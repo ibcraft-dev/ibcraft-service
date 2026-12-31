@@ -161,6 +161,12 @@ function Profile({ user, onUserChange }: { user: User; onUserChange: (user: User
                             <div>
                                 <h2>{profileStatus.title}</h2>
                                 <p>{profileStatus.text}</p>
+                                {user.gameBan && <>
+                                    <p>Причина: {user.gameBan.reason}</p>
+                                    <p>Срок: {user.gameBan.expiresAtUnixMs === null ? "Бессрочно" : new Date(user.gameBan.expiresAtUnixMs).toLocaleString("ru-RU")}</p>
+                                    {user.gameBan.expiresAtUnixMs !== null && <p>Осталось: {Math.max(0, Math.ceil((user.gameBan.expiresAtUnixMs - Date.now()) / 60000))} мин.</p>}
+                                </>}
+                                {!user.isBanned && user.minecraftWhitelisted === false && <p>Игровой UUID сейчас отсутствует в whitelist.</p>}
                             </div>
                             {profileStatus.canApply ? (
                                 <Link href="/profile/get-pass" className={style.primaryButton}>
@@ -214,7 +220,14 @@ export default function ProfilePage() {
             setIsLoading(false);
         };
 
-        loadUser();
+        void loadUser();
+        const timer = window.setInterval(async () => {
+            if (!document.hidden) {
+                const current = await fetchUser();
+                if (current) setUser(current);
+            }
+        }, 30000);
+        return () => window.clearInterval(timer);
     }, [router]);
 
     if (isLoading || !user) {

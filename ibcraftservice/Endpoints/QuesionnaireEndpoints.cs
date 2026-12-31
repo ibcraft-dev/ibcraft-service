@@ -136,16 +136,30 @@ namespace ibcraft.API.Endpoints
             return Results.Ok();
         }
 
-        private static async Task<IResult> ApprovedUpdate([FromRoute] Guid id, IQuestionnaireService service)
+        private static async Task<IResult> ApprovedUpdate([FromRoute] Guid id, IQuestionnaireService service,
+            IbCraftDbContext db, UserManager<UserEntity> users, HttpContext http)
         {
-            string status = await service.Approve(id);
-            return Results.Ok(status);
+            async Task<IResult> Legacy() => Results.Ok(await service.Approve(id));
+            var sync = http.RequestServices.GetService<MinecraftSync>();
+            if (sync is not null && await db.CurrentSiteSettings.Select(s => s.RconTarget).FirstOrDefaultAsync() != null)
+            {
+                if (string.IsNullOrEmpty(http.Request.Headers.Origin)) return Results.Forbid();
+                var actor = await AccountActor.Resolve(http.User, users);
+                var targetId = await db.Questions.Where(q => q.Id == id).Select(q => (Guid?)q.UserId).FirstOrDefaultAsync();
+                if (targetId is null) return Results.NotFound();
+                var target = await users.FindByIdAsync(targetId.Value.ToString());
+                if (actor is null || target is null || !actor.For(target.Id, await users.GetRolesAsync(target)).CanModerate)
+                    return Results.Forbid();
+            }
+            return sync is null ? await Legacy() : await sync.ApproveAsync(db, id, http.RequestAborted, Legacy);
         }
 
-        private static async Task<IResult> RejectUpdate([FromRoute] Guid id, IQuestionnaireService service)
+        private static async Task<IResult> RejectUpdate([FromRoute] Guid id, IQuestionnaireService service,
+            IbCraftDbContext db, UserManager<UserEntity> users, HttpContext http)
         {
-            string status = await service.Reject(id);
-            return Results.Ok(status);
+            async Task<IResult> Legacy() => Results.Ok(await service.Reject(id));
+            var sync = http.RequestServices.GetService<MinecraftSync>();
+            return sync is null ? await Legacy() : await sync.RejectAsync(db, users, http, id, http.RequestAborted, Legacy);
         }
 
         private static async Task<IResult> GetAll(

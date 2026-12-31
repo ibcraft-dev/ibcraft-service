@@ -56,6 +56,8 @@ builder.Services.AddCors(opt =>
 
 builder.Services.AddSingleton<MinecraftStatus>();
 builder.Services.AddSingleton<RconCheck>();
+builder.Services.AddSingleton<MinecraftSync>();
+builder.Services.AddHostedService<MinecraftSyncWorker>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

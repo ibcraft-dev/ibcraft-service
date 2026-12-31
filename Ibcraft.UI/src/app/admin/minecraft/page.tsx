@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StatusLine, type Snapshot } from "@components/ServerStatus";
 import api from "@/shared/api/api";
 import style from "./server.module.css";
+import GameAccess from "./GameAccess";
 
 type Panel = {
     server: Snapshot & { version: string | null; latencyMs: number | null };
@@ -96,7 +97,7 @@ export default function MinecraftPage() {
                     <span>{!data ? "—" : data.enabled ? "Включён" : "Выключен"}</span>
                 </div>
                 <p>{data && (data.configured ? "Пароль настроен на сервере. " : "Пароль не настроен. ")}
-                    Проверка выполняет только вход. Игровые команды не отправляются.</p>
+                    Проверка выполняет вход; синхронизация использует только ограниченные команды игрового доступа.</p>
                 {data && !data.targets.length && <p>Чтобы активировать RCON, укажите частный адрес и порт в окружении бэкенда.</p>}
                 <label>Режим подключения
                     <select className={style.select} disabled={busy || !data} value={selected} onChange={e => { setChoice(e.target.value); setMessage(""); }}>
@@ -115,6 +116,7 @@ export default function MinecraftPage() {
                 </div>
                 {message && <p role="status">{message}</p>}
             </div>
+            <GameAccess enabled={data?.enabled === true} />
         </section>
     );
 }

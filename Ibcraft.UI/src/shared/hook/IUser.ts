@@ -5,6 +5,8 @@ interface User {
     avatarIco?: string | null;
     roles?: string[];
     isBanned?: boolean;
+    gameBan?: { reason: string; expiresAtUnixMs: number | null } | null;
+    minecraftWhitelisted?: boolean | null;
     requiresNickname?: boolean;
     canEditNickname?: boolean;
     createdAt?: string | null;

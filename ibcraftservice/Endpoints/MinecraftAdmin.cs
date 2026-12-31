@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Ibcraft.Application.Entity;
 using Ibcraft.DataAccess;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 
 namespace ibcraft.API.Endpoints;
 
@@ -13,6 +14,14 @@ public static class MinecraftAdmin
 {
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record ConnectionRequest([property: JsonRequired] bool Enabled, string? Target);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record BindRequest(Guid UserId, [property: JsonRequired] bool OwnershipVerified);
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record WhitelistRequest(string Name);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record BanRequest([property: JsonRequired] bool Banned, string? Reason, long? ExpiresAtUnixMs);
 
     public static void MapMinecraftAdmin(this IEndpointRouteBuilder app)
     {
@@ -45,6 +54,44 @@ public static class MinecraftAdmin
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
+        group.MapGet("players", async (IbCraftDbContext db, MinecraftSync sync, CancellationToken ct) =>
+        {
+            var rows = await db.MinecraftPlayers.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct);
+            return Results.Ok(new { state = sync.State, lastSuccess = sync.LastSuccess, players = rows.Select(MinecraftSync.View) });
+        });
+        group.MapPost("sync", async (IbCraftDbContext db, MinecraftSync sync, HttpContext http) =>
+        {
+            if (!FromPanel(http)) return Results.Forbid();
+            return await sync.PullAsync(db, http.RequestAborted)
+                ? Results.NoContent() : Results.StatusCode(503);
+        });
+        group.MapPost("whitelist", async (WhitelistRequest input, IbCraftDbContext db, MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
+        {
+            if (!FromPanel(http)) return Results.Forbid();
+            return await sync.WhitelistAsync(db, users, http, null, input.Name, false, http.RequestAborted);
+        });
+        group.MapDelete("whitelist/{uuid:guid}", async (Guid uuid, IbCraftDbContext db, MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
+        {
+            if (!FromPanel(http)) return Results.Forbid();
+            return await sync.WhitelistAsync(db, users, http, uuid, null, false, http.RequestAborted);
+        });
+        group.MapPost("whitelist/{uuid:guid}/restore", async (Guid uuid, IbCraftDbContext db, MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
+        {
+            if (!FromPanel(http)) return Results.Forbid();
+            return await sync.WhitelistAsync(db, users, http, uuid, null, true, http.RequestAborted);
+        });
+        group.MapPost("players/{uuid:guid}/bind", async (Guid uuid, BindRequest input, IbCraftDbContext db, MinecraftSync sync, HttpContext http) =>
+        {
+            if (!FromPanel(http)) return Results.Forbid();
+            if (!input.OwnershipVerified || input.UserId == Guid.Empty) return Results.BadRequest();
+            return await sync.BindPlayerAsync(db, uuid, input.UserId, http.RequestAborted);
+        });
+        group.MapPost("players/{uuid:guid}/ban", async (Guid uuid, BanRequest input, IbCraftDbContext db,
+            MinecraftSync sync, UserManager<UserEntity> users, HttpContext http) =>
+        {
+            if (!FromPanel(http)) return Results.Forbid();
+            return await sync.ModeratePlayerAsync(db, users, http, uuid, input.Banned, input.Reason, input.ExpiresAtUnixMs, http.RequestAborted);
+        });
         group.MapPost("test", async (IbCraftDbContext db, RconCheck rcon, HttpContext http) =>
         {
             if (!FromPanel(http)) return Results.Forbid();
@@ -59,7 +106,7 @@ public static class MinecraftAdmin
 }
 
 // One password, one explicitly configured private destination. No command API.
-public sealed class RconCheck(IConfiguration config)
+public sealed partial class RconCheck(IConfiguration config)
 {
     private readonly object gate = new();
     private long? last;

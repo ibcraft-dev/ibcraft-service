@@ -136,7 +136,7 @@ const toggleAdminUserBan = async (id: string, isBanned: boolean) => {
     try {
         const response = await api.patch<AdminManagedUser>(`/api/admin/users/${id}/ban`, {
             isBanned,
-        });
+        }, { headers: { "X-IBCraft-Panel": "minecraft" } });
         return { data: response.data, status: response.status };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response) {

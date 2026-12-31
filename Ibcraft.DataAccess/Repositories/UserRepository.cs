@@ -1,4 +1,4 @@
-﻿
+
 using Ibcraft.Application.Interfaces.Repositories;
 using Ibcraft.Application.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +34,7 @@ namespace Ibcraft.DataAccess.Repositories
         {
             var stamp = Guid.NewGuid().ToString();
             return await _dbContext.Users
-                .Where(u => u.Id == id && !_dbContext.Questions.Any(q => q.UserId == u.Id && q.Status == "Approved"))
+                .Where(u => u.Id == id && !_dbContext.Questions.Any(q => q.UserId == u.Id && q.Status == "Approved") && !_dbContext.MinecraftPlayers.Any(p => p.UserId == u.Id))
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.Nikname, nikname)
                     .SetProperty(u => u.ConcurrencyStamp, stamp)) == 1;
         }

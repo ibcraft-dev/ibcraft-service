@@ -102,6 +102,22 @@ namespace Ibcraft.DataAccess.Migrations
                     b.ToTable("AdminNotifications");
                 });
 
+            modelBuilder.Entity("Ibcraft.Application.Entity.MinecraftPlayerEntity", b =>
+                {
+                    b.Property<Guid>("Uuid").HasColumnType("uuid");
+                    b.Property<string>("Name").IsRequired().HasColumnType("text");
+                    b.Property<Guid?>("UserId").HasColumnType("uuid");
+                    b.Property<bool>("Whitelisted").HasColumnType("boolean");
+                    b.Property<bool>("IsOperator").HasColumnType("boolean");
+                    b.Property<string>("BanReason").HasColumnType("text");
+                    b.Property<long?>("BanExpiresAtUnixMs").HasColumnType("bigint");
+                    b.Property<long?>("BanCreatedAtUnixMs").HasColumnType("bigint");
+                    b.Property<long>("LastSyncedUnixMs").HasColumnType("bigint");
+                    b.HasKey("Uuid");
+                    b.HasIndex("UserId").IsUnique();
+                    b.ToTable("MinecraftPlayers");
+                });
+
             modelBuilder.Entity("Ibcraft.Application.Entity.SiteSettingsEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -349,6 +365,15 @@ namespace Ibcraft.DataAccess.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Ibcraft.Application.Entity.MinecraftPlayerEntity", b =>
+                {
+                    b.HasOne("Ibcraft.Application.Entity.UserEntity", "User")
+                        .WithOne()
+                        .HasForeignKey("Ibcraft.Application.Entity.MinecraftPlayerEntity", "UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Ibcraft.Application.Entity.QuestionnairePlayerEntity", b =>

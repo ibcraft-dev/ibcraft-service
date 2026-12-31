@@ -41,3 +41,10 @@
   min-height: 46px;
   padding-inline: 16px;
 }
+
+.players { display: grid; gap: 12px; }
+.player { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.player > div:first-child { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.player p { margin: 3px 0; }
+.uuid { font-family: monospace; font-size: .82em; }
+.list .verify { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

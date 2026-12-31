@@ -281,6 +281,8 @@ public static class AuthUserEndpoints
 
             var roles = await userManager.GetRolesAsync(user);
             var isBanned = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow;
+            var game = await db.MinecraftPlayers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == user.Id);
+            var gameBanned = game?.IsBanned(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) == true;
 
             return Results.Ok(new
             {
@@ -289,7 +291,9 @@ public static class AuthUserEndpoints
                 minecraftUsername = user.Nikname,
                 avatarIco = user.UserAvatar,
                 roles,
-                isBanned,
+                isBanned = isBanned || gameBanned,
+                gameBan = gameBanned ? new { reason = game!.BanReason, expiresAtUnixMs = game.BanExpiresAtUnixMs } : null,
+                minecraftWhitelisted = game?.Whitelisted,
                 createdAt = user.Created_at == default ? (DateTime?)null : DateTime.SpecifyKind(user.Created_at, DateTimeKind.Utc),
                 canEditNickname = !await db.Questions.AnyAsync(q => q.UserId == user.Id && q.Status == "Approved"),
                 requiresNickname = string.IsNullOrWhiteSpace(user.Nikname)
@@ -299,7 +303,7 @@ public static class AuthUserEndpoints
         private static async Task<IResult> UpdateNikname(
             [FromBody] UpdateNiknameRequest request,
             HttpContext context,
-            [FromServices] IUserRepository userRepository)
+            [FromServices] IUserRepository userRepository, IbCraftDbContext db)
         {
             var userId = GetCurrentUserId(context);
 
@@ -325,6 +329,13 @@ public static class AuthUserEndpoints
                 return Results.BadRequest("Minecraft nickname can contain only latin letters, digits and underscore, from 3 to 16 characters.");
             }
 
+            var normalized = nextNikname.ToLowerInvariant();
+            if (await db.MinecraftPlayers.AnyAsync(p => p.UserId == userId.Value && p.Name != nextNikname))
+                return Results.Conflict("Связанный игровой UUID нельзя переименовать через профиль.");
+            if (await db.MinecraftPlayers.AnyAsync(p => p.Name.ToLower() == normalized && p.UserId != userId.Value))
+                return Results.Conflict("Игровой ник зарезервирован. Обратитесь к администратору для подтверждения владения.");
+            if (await db.Users.AnyAsync(x => x.Id != userId.Value && x.Nikname != null && x.Nikname.ToLower() == normalized))
+                return Results.Conflict("Nikname is already taken.");
             var existingUser = await userRepository.GetByNikname(nextNikname);
             if (existingUser is not null && existingUser.Id != userId.Value)
             {
@@ -402,8 +413,15 @@ public static class AuthUserEndpoints
             return Results.Ok();
         }
 
-        private static async Task<IResult> Register([FromBody] RegisterRequest request, IAccountService accountService)
+        private static async Task<IResult> Register([FromBody] RegisterRequest request, IAccountService accountService, IbCraftDbContext db)
         {
+            if (RconCheck.ValidName(request.Nikname))
+            {
+                var name = request.Nikname.ToLowerInvariant();
+                if (await db.MinecraftPlayers.AnyAsync(p => p.Name.ToLower() == name) ||
+                    await db.Users.AnyAsync(u => u.Nikname != null && u.Nikname.ToLower() == name))
+                    return Results.Conflict(new { message = "Игровой ник уже занят или зарезервирован. Обратитесь к администратору." });
+            }
             await accountService.RegisterAsync(request);
             return Results.Ok();
         }
